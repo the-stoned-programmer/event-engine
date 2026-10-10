@@ -1,0 +1,25 @@
+# Multi-stage Dockerfile for Heavy Worker (Tier 3 with Node.js & Playwright)
+FROM rust:bookworm AS builder
+
+WORKDIR /usr/src/event-engine
+
+COPY Cargo.toml Cargo.lock ./
+RUN mkdir src && echo "fn main() {}" > src/main.rs && echo "" > src/lib.rs
+RUN cargo build --release || true
+
+COPY . .
+RUN cargo build --release --bin event-engine
+
+# Runtime stage with Node.js and Chromium for Playwright
+FROM mcr.microsoft.com/playwright:v1.50.0-noble
+
+WORKDIR /app
+
+# Install Playwright globally in container so Stage 2 scraper can require it
+RUN npm install -g playwright@1.50.0
+ENV NODE_PATH=/usr/local/lib/node_modules
+
+COPY --from=builder /usr/src/event-engine/target/release/event-engine /usr/local/bin/event-engine
+
+ENTRYPOINT ["/usr/local/bin/event-engine"]
+CMD ["worker", "--tier", "tier3_heavy", "--config", "/app/config.toml"]

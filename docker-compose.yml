@@ -1,0 +1,42 @@
+services:
+  # Tier 1 Worker: Consumes tasks classified for local models (e.g. Ollama on host)
+  worker-tier1-local:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    command: ["worker", "--tier", "tier1_local", "--config", "/app/config.toml"]
+    volumes:
+      - ./data:/app/data
+      - ./config.toml:/app/config.toml:ro
+      - ./outputs:/app/outputs
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  # Tier 2 Worker: Consumes fast/weakest frontier tasks
+  worker-tier2-fast:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    command: ["worker", "--tier", "tier2_fast", "--config", "/app/config.toml"]
+    volumes:
+      - ./data:/app/data
+      - ./config.toml:/app/config.toml:ro
+      - ./outputs:/app/outputs
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+    restart: unless-stopped
+
+  # Tier 3 Worker: Consumes heavy frontier tasks, has Playwright & Chromium installed
+  worker-tier3-heavy:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker-heavy
+    command: ["worker", "--tier", "tier3_heavy", "--config", "/app/config.toml"]
+    volumes:
+      - ./data:/app/data
+      - ./config.toml:/app/config.toml:ro
+      - ./outputs:/app/outputs
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+    restart: unless-stopped
