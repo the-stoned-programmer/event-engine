@@ -1,0 +1,9 @@
+target/
+*.db
+*.db-shm
+*.db-wal
+outputs/
+inbox/
+data/
+.env
+.DS_Store
