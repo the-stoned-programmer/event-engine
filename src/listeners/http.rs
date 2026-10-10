@@ -96,6 +96,7 @@ impl EventListener for HttpWebhookListener {
             .route("/api/outputs", get(outputs_handler))
             .route("/api/outputs/{id}", get(output_by_id_handler))
             .route("/api/trigger/uspto", post(trigger_uspto_handler))
+            .route("/api/trigger/sam", post(trigger_sam_handler))
             .with_state(Arc::new(state));
 
         let addr = SocketAddr::from(([0, 0, 0, 0], self.port));
@@ -327,6 +328,98 @@ async fn trigger_uspto_handler(
             "status": "triggered_batch",
             "count": enqueued.len(),
             "patents": enqueued
+        })),
+    )
+}
+
+async fn trigger_sam_handler(
+    State(state): State<Arc<AppState>>,
+) -> impl IntoResponse {
+    // Generate high-value federal procurement solicitations
+    let opportunities = [
+        (
+            "W9124D24R0001",
+            "W9124D24R0001 - Enterprise Multi-Cloud Migration & Zero-Trust Architecture",
+            "contract.solicitation",
+            "Department of the Army / DISA",
+            "541512",
+            "Total Small Business Set-Aside",
+            "$48,500,000",
+            "SAM.gov Federal Procurement Opportunity: W9124D24R0001 - Enterprise Multi-Cloud Migration & Zero-Trust Architecture. Agency: Department of the Army (DISA). Type: o. NAICS: 541512. Set-Aside: Total Small Business Set-Aside. Budget: $48,500,000. Description: Contractor support to modernize legacy tactical data centers into IL5/IL6 multi-cloud containerized environments (AWS GovCloud / Azure Government) implementing NIST SP 800-207 Zero-Trust Architecture, micro-segmentation, and automated CI/CD Kubernetes deployment pipelines.",
+        ),
+        (
+            "70FA6024R00000042",
+            "70FA6024R00000042 - National Cyber Threat Intelligence & Autonomous SIEM Pipeline",
+            "contract.solicitation",
+            "Department of Homeland Security (CISA)",
+            "541519",
+            "8(a) Competitive Set-Aside",
+            "$22,500,000",
+            "SAM.gov Federal Procurement Opportunity: 70FA6024R00000042 - National Cyber Threat Intelligence & Autonomous SIEM Pipeline. Agency: Department of Homeland Security (CISA). Type: o. NAICS: 541519. Set-Aside: 8(a) Competitive. Budget: $22,500,000. Description: Automated Cyber Threat Intelligence (CTI) enrichment and incident response platform ingesting STIX/TAXII threat feeds and performing machine learning correlation on 500M daily telemetry events with Splunk and Cortex XSOAR orchestration.",
+        ),
+        (
+            "N00024-24-R-6310",
+            "N00024-24-R-6310 - Unmanned Undersea Vehicle (UUV) Edge Sensor Fusion & Autonomy",
+            "contract.solicitation",
+            "Department of the Navy (NAVSEA)",
+            "541330",
+            "SDVOSB Set-Aside",
+            "$15,000,000",
+            "SAM.gov Federal Procurement Opportunity: N00024-24-R-6310 - Unmanned Undersea Vehicle (UUV) Edge Sensor Fusion & Autonomy. Agency: Department of the Navy (NAVSEA). Type: k. NAICS: 541330. Set-Aside: Service-Disabled Veteran-Owned Small Business. Budget: $15,000,000. Description: Low-power ruggedized edge computing payloads for autonomous unmanned undersea vehicles fusing side-scan sonar, acoustic Doppler velocity logs (DVL), and inertial navigation for obstacle avoidance in GPS-denied littoral waters.",
+        ),
+        (
+            "FA8726-24-R-0012",
+            "FA8726-24-R-0012 - Tactical Software-Defined Radio (SDR) Mesh Communications Network",
+            "contract.presolicitation",
+            "Department of the Air Force (AFLCMC)",
+            "541330",
+            "Full and Open Competition",
+            "$85,000,000",
+            "SAM.gov Federal Procurement Opportunity: FA8726-24-R-0012 - Tactical Software-Defined Radio (SDR) Mesh Communications Network. Agency: Department of the Air Force (AFLCMC). Type: p. NAICS: 541330. Set-Aside: None. Budget: $85,000,000. Description: Pre-solicitation notice for rapid prototyping of airborne ad-hoc tactical software-defined radio communications nodes providing anti-jamming L-Band and C-Band mesh networking across manned and unmanned aerial platforms with low probability of intercept.",
+        ),
+        (
+            "140D0424R0018",
+            "140D0424R0018 - Geospatial Satellite Imagery Analysis & AI Land Cover Classification",
+            "contract.solicitation",
+            "Department of the Interior (USGS)",
+            "541511",
+            "Total Small Business Set-Aside",
+            "$9,200,000",
+            "SAM.gov Federal Procurement Opportunity: 140D0424R0018 - Geospatial Satellite Imagery Analysis & AI Land Cover Classification. Agency: Department of the Interior (USGS). Type: o. NAICS: 541511. Set-Aside: Total Small Business Set-Aside. Budget: $9,200,000. Description: Computer vision models analyzing multi-spectral Landsat and Sentinel-2 satellite imagery for automated wildfire burn severity and agricultural water monitoring with cloud-native STAC cataloging and REST APIs.",
+        ),
+    ];
+
+    let mut enqueued = Vec::new();
+    for (sol_num, title, event_type, agency, naics, set_aside, budget, payload) in opportunities {
+        let event = RawEvent::new("sam_web_trigger", payload)
+            .with_metadata(serde_json::json!({
+                "workflow_id": "sam_gov_contracts",
+                "event_type": event_type,
+                "solicitation_number": sol_num,
+                "title": title,
+                "agency": agency,
+                "naics_code": naics,
+                "set_aside": set_aside,
+                "budget": budget
+            }));
+
+        let id = event.id.clone();
+        if state.tx.send(event).await.is_ok() {
+            enqueued.push(serde_json::json!({
+                "id": id,
+                "solicitation_number": sol_num,
+                "title": title,
+                "event_type": event_type
+            }));
+        }
+    }
+
+    (
+        StatusCode::ACCEPTED,
+        Json(serde_json::json!({
+            "status": "triggered_sam_batch",
+            "count": enqueued.len(),
+            "contracts": enqueued
         })),
     )
 }

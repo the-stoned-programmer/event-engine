@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>USPTO Patent Intelligence Hub | Event Engine</title>
+  <title>Universal Intelligence Explorer | Event Engine</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script>
@@ -22,35 +22,40 @@
   <style>
     @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
     .pulse-live { animation: pulse-dot 2s infinite ease-in-out; }
-    .card-enter { animation: fadeIn 0.3s ease-out; }
+    .card-enter { animation: fadeIn 0.25s ease-out; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased flex flex-col selection:bg-emerald-500 selection:text-white">
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased flex flex-col selection:bg-blue-500 selection:text-white">
 
-  <!-- Top Navigation -->
+  <!-- Top Navigation Header -->
   <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
       <div class="flex items-center space-x-3">
-        <div class="h-9 w-9 rounded-lg bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20 font-bold text-white text-lg">
-          ⚖️
+        <div class="h-9 w-9 rounded-lg bg-gradient-to-tr from-blue-600 via-indigo-500 to-emerald-400 flex items-center justify-center shadow-lg shadow-blue-500/20 font-bold text-white text-lg">
+          🌐
         </div>
         <div>
-          <span class="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">USPTO Patent Intelligence</span>
-          <span class="ml-2 text-xs font-mono uppercase bg-emerald-950 text-emerald-400 border border-emerald-800/80 px-2 py-0.5 rounded-full">Event Engine</span>
+          <span class="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">Universal Explorer</span>
+          <span class="ml-2 text-xs font-mono uppercase bg-blue-950 text-blue-400 border border-blue-800/80 px-2 py-0.5 rounded-full">Multi-Workflow Hub</span>
         </div>
       </div>
 
-      <div class="flex items-center space-x-4">
+      <div class="flex items-center space-x-3">
         <!-- Live WebSocket Pill -->
         <div id="ws-badge" class="flex items-center space-x-2 text-xs font-mono px-3 py-1.5 rounded-full border border-slate-800 bg-slate-900 text-slate-400">
           <span id="ws-dot" class="h-2 w-2 rounded-full bg-amber-400 pulse-live"></span>
           <span id="ws-text">Connecting...</span>
         </div>
 
-        <!-- Trigger Button -->
-        <button id="trigger-btn" onclick="triggerScan()" class="flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition shadow-md shadow-emerald-600/20 active:scale-95">
-          <span>⚡</span>
+        <!-- Scan Trigger Buttons -->
+        <button id="trigger-sam-btn" onclick="triggerScan('sam')" class="flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3 py-2 rounded-lg transition shadow-md shadow-blue-600/20 active:scale-95">
+          <span>🏛️</span>
+          <span>Scan SAM.gov</span>
+        </button>
+
+        <button id="trigger-uspto-btn" onclick="triggerScan('uspto')" class="flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-2 rounded-lg transition shadow-md shadow-emerald-600/20 active:scale-95">
+          <span>⚖️</span>
           <span>Scan USPTO</span>
         </button>
       </div>
@@ -61,104 +66,118 @@
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full space-y-6">
 
     <!-- KPI Row -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
         <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
-          <span>Tier 1 Commercial</span>
-          <span class="text-emerald-400 text-base">💎</span>
-        </div>
-        <div class="mt-2 flex items-baseline space-x-2">
-          <span id="kpi-tier1" class="text-3xl font-extrabold text-white">0</span>
-          <span class="text-xs text-emerald-400 font-medium">High Value IP</span>
-        </div>
-        <div class="mt-1 text-xs text-slate-400">Ready for productization</div>
-      </div>
-
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
-        <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
-          <span>Expiring Soon</span>
-          <span class="text-amber-400 text-base">⏳</span>
-        </div>
-        <div class="mt-2 flex items-baseline space-x-2">
-          <span id="kpi-expiring" class="text-3xl font-extrabold text-white">0</span>
-          <span class="text-xs text-amber-400 font-medium">&lt; 60 Days</span>
-        </div>
-        <div class="mt-1 text-xs text-slate-400">Statutory 20-Yr Term End</div>
-      </div>
-
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
-        <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
-          <span>Lapsed Early</span>
-          <span class="text-rose-400 text-base">⚠️</span>
-        </div>
-        <div class="mt-2 flex items-baseline space-x-2">
-          <span id="kpi-lapsed" class="text-3xl font-extrabold text-white">0</span>
-          <span class="text-xs text-rose-400 font-medium">Fee Related</span>
-        </div>
-        <div class="mt-1 text-xs text-slate-400">30–180 Days Window Closed</div>
-      </div>
-
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
-        <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
-          <span>Total Synthesized</span>
+          <span>Total Opportunities</span>
           <span class="text-blue-400 text-base">📑</span>
         </div>
         <div class="mt-2 flex items-baseline space-x-2">
           <span id="kpi-total" class="text-3xl font-extrabold text-white">0</span>
-          <span class="text-xs text-blue-400 font-medium">Public Domain</span>
+          <span class="text-xs text-blue-400 font-medium">All Feeds</span>
         </div>
-        <div class="mt-1 text-xs text-slate-400">Full claims & synthesis reports</div>
+        <div class="mt-1 text-xs text-slate-400">Active synthesized reports</div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
+          <span>SAM.gov Contracts</span>
+          <span class="text-blue-400 text-base">🏛️</span>
+        </div>
+        <div class="mt-2 flex items-baseline space-x-2">
+          <span id="kpi-sam" class="text-3xl font-extrabold text-blue-400">0</span>
+          <span class="text-xs text-blue-300 font-medium">Federal RFPs</span>
+        </div>
+        <div class="mt-1 text-xs text-slate-400">Tech & engineering solicitations</div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
+          <span>USPTO Patents</span>
+          <span class="text-emerald-400 text-base">⚖️</span>
+        </div>
+        <div class="mt-2 flex items-baseline space-x-2">
+          <span id="kpi-uspto" class="text-3xl font-extrabold text-emerald-400">0</span>
+          <span class="text-xs text-emerald-300 font-medium">Public Domain</span>
+        </div>
+        <div class="mt-1 text-xs text-slate-400">Lapsed fee & expiring IP</div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
+          <span>Tier 1 High Priority</span>
+          <span class="text-amber-400 text-base">💎</span>
+        </div>
+        <div class="mt-2 flex items-baseline space-x-2">
+          <span id="kpi-tier1" class="text-3xl font-extrabold text-amber-300">0</span>
+          <span class="text-xs text-amber-400 font-medium">High Match</span>
+        </div>
+        <div class="mt-1 text-xs text-slate-400">High budget / high commercial value</div>
       </div>
     </section>
 
-    <!-- Filter and Search Bar -->
-    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
-      <div class="flex items-center space-x-1.5 overflow-x-auto text-xs pb-1 sm:pb-0 font-medium">
-        <button onclick="setFilter('all')" class="filter-btn px-3 py-1.5 rounded-lg transition bg-slate-800 text-white font-semibold" data-filter="all">All Patents</button>
-        <button onclick="setFilter('tier_1')" class="filter-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white" data-filter="tier_1">💎 Tier 1 High Value</button>
-        <button onclick="setFilter('tier_2')" class="filter-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white" data-filter="tier_2">⚙️ Tier 2 Niche</button>
-        <button onclick="setFilter('expired')" class="filter-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white" data-filter="expired">Lapsed Early</button>
-        <button onclick="setFilter('expiring_soon')" class="filter-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white" data-filter="expiring_soon">Expiring Soon</button>
+    <!-- Universal Explorer Toolbar -->
+    <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-slate-900/70 p-3 rounded-xl border border-slate-800">
+      <!-- Workflow Tabs -->
+      <div class="flex items-center space-x-1.5 overflow-x-auto text-xs pb-1 md:pb-0 font-medium">
+        <button onclick="setWorkflow('all')" class="wf-btn px-3 py-1.5 rounded-lg transition bg-slate-800 text-white font-semibold" data-wf="all">
+          All Workflows
+        </button>
+        <button onclick="setWorkflow('sam_gov_contracts')" class="wf-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white flex items-center space-x-1" data-wf="sam_gov_contracts">
+          <span>🏛️ SAM.gov Contracts</span>
+          <span id="tab-count-sam" class="ml-1 px-1.5 py-0.2 rounded text-[10px] bg-slate-800">0</span>
+        </button>
+        <button onclick="setWorkflow('uspto_patents')" class="wf-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white flex items-center space-x-1" data-wf="uspto_patents">
+          <span>⚖️ USPTO Patents</span>
+          <span id="tab-count-uspto" class="ml-1 px-1.5 py-0.2 rounded text-[10px] bg-slate-800">0</span>
+        </button>
+
+        <span class="border-r border-slate-800 h-5 mx-1"></span>
+
+        <!-- Tier 1 Quick Toggle -->
+        <button id="tier1-toggle-btn" onclick="toggleTier1()" class="px-3 py-1.5 rounded-lg border border-slate-800 text-slate-400 hover:text-white transition flex items-center space-x-1">
+          <span>💎 Tier 1 Only</span>
+        </button>
       </div>
 
-      <div class="relative sm:w-72">
-        <input type="text" id="search-input" oninput="renderOutputs()" placeholder="Search patent, title, IPC..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+      <!-- Universal Search Input -->
+      <div class="relative md:w-80">
+        <input type="text" id="search-input" oninput="renderOutputs()" placeholder="Search title, NAICS, agency, claims..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500">
       </div>
     </div>
 
-    <!-- Patent Feed Grid -->
+    <!-- Universal Opportunities Grid -->
     <section id="outputs-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
       <!-- Loading state -->
       <div class="col-span-full py-16 text-center text-slate-500 font-mono text-xs">
-        Connecting to patent stream...
+        Loading intelligence feed...
       </div>
     </section>
   </main>
 
-  <!-- Modal / Drawer for Full Synthesis Report -->
+  <!-- Detail Drawer / Modal -->
   <div id="modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden card-enter">
       <!-- Modal Header -->
-      <div class="p-6 border-b border-slate-800 flex items-start justify-between">
-        <div class="space-y-1">
-          <div class="flex items-center space-x-2">
-            <span id="modal-tier" class="px-2 py-0.5 rounded text-[11px] font-mono font-bold"></span>
-            <span id="modal-type" class="px-2 py-0.5 rounded text-[11px] font-mono"></span>
+      <div class="p-6 border-b border-slate-800 flex items-start justify-between bg-slate-950/60">
+        <div class="space-y-2 pr-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="modal-workflow" class="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold"></span>
+            <span id="modal-tier" class="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold"></span>
+            <span id="modal-type" class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-400"></span>
           </div>
-          <h2 id="modal-title" class="text-xl font-bold text-white leading-tight"></h2>
+          <h2 id="modal-title" class="text-xl font-bold text-white leading-snug"></h2>
         </div>
-        <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl p-1 rounded-lg hover:bg-slate-800 transition">✕</button>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl p-1.5 rounded-lg hover:bg-slate-800 transition">✕</button>
       </div>
 
-      <!-- Modal Body (Markdown Synthesis) -->
-      <div class="p-6 overflow-y-auto space-y-6 text-sm text-slate-300 leading-relaxed">
-        <div id="modal-summary-box" class="bg-slate-950/80 border border-slate-800 p-4 rounded-xl text-slate-300 italic text-xs"></div>
-        
-        <!-- Artifacts Bar -->
-        <div id="modal-artifacts" class="flex flex-wrap gap-2 text-xs font-mono"></div>
+      <!-- Action Bar -->
+      <div id="modal-actions" class="px-6 py-3 border-b border-slate-800 bg-slate-900/90 flex flex-wrap items-center gap-2 text-xs font-mono"></div>
 
-        <!-- Markdown Synthesis Content -->
-        <div id="modal-markdown" class="prose prose-invert prose-emerald max-w-none text-xs leading-relaxed space-y-3"></div>
+      <!-- Modal Body (Synthesis Markdown) -->
+      <div class="p-6 overflow-y-auto space-y-6 text-sm text-slate-300 leading-relaxed">
+        <div id="modal-summary-box" class="bg-slate-950 border border-slate-800 p-4 rounded-xl text-slate-300 italic text-xs border-l-4"></div>
+        <div id="modal-markdown" class="prose prose-invert prose-blue max-w-none text-xs leading-relaxed space-y-3"></div>
       </div>
 
       <!-- Modal Footer -->
@@ -175,20 +194,21 @@
   <!-- Client-side Logic -->
   <script>
     let allOutputs = [];
-    let currentFilter = 'all';
+    let currentWorkflow = 'all';
+    let filterTier1Only = false;
     let socket = null;
 
     // Fetch initial list
     async function loadOutputs() {
       try {
-        const res = await fetch('/api/outputs?workflow_id=uspto_patents&limit=100');
+        const res = await fetch('/api/outputs?limit=150');
         if (res.ok) {
           allOutputs = await res.json();
           updateKPIs();
           renderOutputs();
         }
       } catch (err) {
-        console.error('Failed to load initial outputs:', err);
+        console.error('Failed to load outputs:', err);
       }
     }
 
@@ -208,8 +228,9 @@
         try {
           const frame = JSON.parse(event.data);
           if (frame.action === 'WORKER_COMPLETED') {
-            showToast(`New Synthesis: ${frame.title}`);
-            loadOutputs(); // Refresh list to get full content
+            const origin = frame.workflow_id === 'sam_gov_contracts' ? '🏛️ SAM.gov' : '⚖️ USPTO';
+            showToast(`${origin} Synthesis: ${frame.title}`);
+            loadOutputs();
           }
         } catch (e) {
           console.error('WS Frame error:', e);
@@ -224,25 +245,39 @@
     }
 
     function updateKPIs() {
-      const tier1 = allOutputs.filter(o => o.assigned_tier === 'tier_1').length;
-      const expiring = allOutputs.filter(o => o.event_type === 'patent.expiring_soon').length;
-      const lapsed = allOutputs.filter(o => o.event_type === 'patent.expired').length;
+      const samCount = allOutputs.filter(o => o.workflow_id === 'sam_gov_contracts').length;
+      const usptoCount = allOutputs.filter(o => o.workflow_id === 'uspto_patents').length;
+      const tier1Count = allOutputs.filter(o => o.assigned_tier === 'tier_1').length;
 
-      document.getElementById('kpi-tier1').textContent = tier1;
-      document.getElementById('kpi-expiring').textContent = expiring;
-      document.getElementById('kpi-lapsed').textContent = lapsed;
       document.getElementById('kpi-total').textContent = allOutputs.length;
+      document.getElementById('kpi-sam').textContent = samCount;
+      document.getElementById('kpi-uspto').textContent = usptoCount;
+      document.getElementById('kpi-tier1').textContent = tier1Count;
+
+      document.getElementById('tab-count-sam').textContent = samCount;
+      document.getElementById('tab-count-uspto').textContent = usptoCount;
     }
 
-    function setFilter(filter) {
-      currentFilter = filter;
-      document.querySelectorAll('.filter-btn').forEach(btn => {
-        if (btn.dataset.filter === filter) {
-          btn.className = 'filter-btn px-3 py-1.5 rounded-lg transition bg-slate-800 text-white font-semibold';
+    function setWorkflow(wf) {
+      currentWorkflow = wf;
+      document.querySelectorAll('.wf-btn').forEach(btn => {
+        if (btn.dataset.wf === wf) {
+          btn.className = 'wf-btn px-3 py-1.5 rounded-lg transition bg-slate-800 text-white font-semibold';
         } else {
-          btn.className = 'filter-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white';
+          btn.className = 'wf-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white';
         }
       });
+      renderOutputs();
+    }
+
+    function toggleTier1() {
+      filterTier1Only = !filterTier1Only;
+      const btn = document.getElementById('tier1-toggle-btn');
+      if (filterTier1Only) {
+        btn.className = 'px-3 py-1.5 rounded-lg border bg-amber-500/20 text-amber-300 border-amber-500/50 font-semibold transition flex items-center space-x-1';
+      } else {
+        btn.className = 'px-3 py-1.5 rounded-lg border border-slate-800 text-slate-400 hover:text-white transition flex items-center space-x-1';
+      }
       renderOutputs();
     }
 
@@ -251,60 +286,57 @@
       const search = (document.getElementById('search-input').value || '').toLowerCase();
 
       const filtered = allOutputs.filter(item => {
-        if (currentFilter === 'tier_1' && item.assigned_tier !== 'tier_1') return false;
-        if (currentFilter === 'tier_2' && item.assigned_tier !== 'tier_2') return false;
-        if (currentFilter === 'expired' && item.event_type !== 'patent.expired') return false;
-        if (currentFilter === 'expiring_soon' && item.event_type !== 'patent.expiring_soon') return false;
+        if (currentWorkflow !== 'all' && item.workflow_id !== currentWorkflow) return false;
+        if (filterTier1Only && item.assigned_tier !== 'tier_1') return false;
 
         if (search) {
           const matchTitle = (item.title || '').toLowerCase().includes(search);
           const matchSummary = (item.summary || '').toLowerCase().includes(search);
-          return matchTitle || matchSummary;
+          const matchWf = (item.workflow_id || '').toLowerCase().includes(search);
+          return matchTitle || matchSummary || matchWf;
         }
         return true;
       });
 
       if (filtered.length === 0) {
         container.innerHTML = `
-          <div class="col-span-full py-16 text-center text-slate-500 font-mono text-xs">
-            No patents matching current filter. Trigger a scan above to ingest high-value patents.
+          <div class="col-span-full py-16 text-center text-slate-500 font-mono text-xs bg-slate-900/40 rounded-xl border border-slate-800/80">
+            No opportunities found. Click "Scan SAM.gov" or "Scan USPTO" above to ingest opportunities live.
           </div>
         `;
         return;
       }
 
       container.innerHTML = filtered.map(item => {
+        const isSam = item.workflow_id === 'sam_gov_contracts';
         const isTier1 = item.assigned_tier === 'tier_1';
+
+        const originBadge = isSam
+          ? '<span class="bg-blue-950 text-blue-400 border border-blue-800 px-2 py-0.5 rounded text-[10px] font-mono font-semibold">🏛️ SAM.GOV CONTRACT</span>'
+          : '<span class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-0.5 rounded text-[10px] font-mono font-semibold">⚖️ USPTO PATENT</span>';
+
         const tierBadge = isTier1
-          ? '<span class="bg-emerald-950 text-emerald-400 border border-emerald-800/80 px-2 py-0.5 rounded text-[10px] font-mono font-bold">💎 TIER 1 COMMERCIAL</span>'
-          : '<span class="bg-amber-950 text-amber-400 border border-amber-800/80 px-2 py-0.5 rounded text-[10px] font-mono font-bold">⚙️ TIER 2 NICHE</span>';
-
-        const typeBadge = item.event_type === 'patent.expired'
-          ? '<span class="bg-rose-950 text-rose-400 border border-rose-800/80 px-2 py-0.5 rounded text-[10px] font-mono">Lapsed Early</span>'
-          : '<span class="bg-blue-950 text-blue-400 border border-blue-800/80 px-2 py-0.5 rounded text-[10px] font-mono">Expiring Soon</span>';
-
-        const gPatentLink = item.artifacts && item.artifacts.google_patents
-          ? `<a href="${item.artifacts.google_patents}" target="_blank" onclick="event.stopPropagation()" class="text-emerald-400 hover:underline flex items-center space-x-1"><span>Google Patents ↗</span></a>`
-          : '';
+          ? '<span class="bg-amber-950 text-amber-300 border border-amber-800 px-2 py-0.5 rounded text-[10px] font-mono font-bold">💎 TIER 1</span>'
+          : '<span class="bg-slate-800 text-slate-400 px-2 py-0.5 rounded text-[10px] font-mono">⚙️ TIER 2</span>';
 
         return `
-          <div onclick="openModal('${item.id}')" class="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-5 flex flex-col justify-between cursor-pointer hover:shadow-lg transition group card-enter">
+          <div onclick="openModal('${item.id}')" class="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-5 flex flex-col justify-between cursor-pointer hover:shadow-xl transition group card-enter">
             <div class="space-y-3">
               <div class="flex items-center justify-between gap-2">
+                ${originBadge}
                 ${tierBadge}
-                ${typeBadge}
               </div>
-              <h3 class="font-bold text-sm text-white group-hover:text-emerald-400 transition leading-snug line-clamp-2">
+              <h3 class="font-bold text-sm text-white ${isSam ? 'group-hover:text-blue-400' : 'group-hover:text-emerald-400'} transition leading-snug line-clamp-2">
                 ${item.title}
               </h3>
               <p class="text-xs text-slate-400 line-clamp-3 leading-relaxed">
-                ${item.summary || 'Click to view full innovation analysis and commercial synthesis report.'}
+                ${item.summary || 'Click to view complete opportunity analysis and strategy report.'}
               </p>
             </div>
 
             <div class="pt-4 mt-4 border-t border-slate-800/80 flex items-center justify-between text-[11px] font-mono text-slate-500">
               <span>${new Date(item.created_at).toLocaleDateString()}</span>
-              ${gPatentLink}
+              <span class="text-slate-400 group-hover:text-slate-200 transition">View Report →</span>
             </div>
           </div>
         `;
@@ -315,45 +347,68 @@
       const item = allOutputs.find(o => o.id === id);
       if (!item) return;
 
+      const isSam = item.workflow_id === 'sam_gov_contracts';
+
       document.getElementById('modal-title').textContent = item.title;
       document.getElementById('modal-id').textContent = `Record ID: ${item.id}`;
 
+      // Workflow badge
+      const wfEl = document.getElementById('modal-workflow');
+      if (isSam) {
+        wfEl.className = 'px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-blue-950 text-blue-400 border border-blue-800';
+        wfEl.textContent = '🏛️ SAM.GOV FEDERAL CONTRACT';
+      } else {
+        wfEl.className = 'px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950 text-emerald-400 border border-emerald-800';
+        wfEl.textContent = '⚖️ USPTO PUBLIC DOMAIN IP';
+      }
+
+      // Tier badge
       const tierEl = document.getElementById('modal-tier');
       if (item.assigned_tier === 'tier_1') {
-        tierEl.className = 'px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950 text-emerald-400 border border-emerald-800';
-        tierEl.textContent = '💎 TIER 1 - HIGH COMMERCIAL POTENTIAL';
+        tierEl.className = 'px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-950 text-amber-300 border border-amber-800';
+        tierEl.textContent = '💎 TIER 1 HIGH PRIORITY';
       } else {
-        tierEl.className = 'px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-950 text-amber-400 border border-amber-800';
-        tierEl.textContent = '⚙️ TIER 2 - NICHE / ROUTINE';
+        tierEl.className = 'px-2.5 py-0.5 rounded text-[11px] font-mono font-medium bg-slate-800 text-slate-300 border border-slate-700';
+        tierEl.textContent = '⚙️ TIER 2';
       }
 
-      const typeEl = document.getElementById('modal-type');
-      typeEl.className = item.event_type === 'patent.expired'
-        ? 'px-2 py-0.5 rounded text-[11px] font-mono bg-rose-950 text-rose-400 border border-rose-800'
-        : 'px-2 py-0.5 rounded text-[11px] font-mono bg-blue-950 text-blue-400 border border-blue-800';
-      typeEl.textContent = item.event_type === 'patent.expired' ? 'Lapsed Early (Fee Related)' : '20-Year Term Expiry';
+      document.getElementById('modal-type').textContent = item.event_type || 'standard';
 
-      document.getElementById('modal-summary-box').textContent = item.summary || 'No summary available.';
+      // Summary
+      const summaryBox = document.getElementById('modal-summary-box');
+      summaryBox.className = isSam 
+        ? 'bg-slate-950 border border-slate-800 p-4 rounded-xl text-slate-200 text-xs italic border-l-4 border-l-blue-500'
+        : 'bg-slate-950 border border-slate-800 p-4 rounded-xl text-slate-200 text-xs italic border-l-4 border-l-emerald-500';
+      summaryBox.textContent = item.summary || 'No summary available.';
 
-      // Artifacts
-      const artContainer = document.getElementById('modal-artifacts');
-      artContainer.innerHTML = '';
-      if (item.artifacts) {
+      // Dynamic Actions Bar
+      const actContainer = document.getElementById('modal-actions');
+      actContainer.innerHTML = '';
+
+      if (isSam && item.artifacts) {
+        if (item.artifacts.sam_gov_url) {
+          actContainer.innerHTML += `<a href="${item.artifacts.sam_gov_url}" target="_blank" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition font-sans font-medium">View Notice on SAM.gov ↗</a>`;
+        }
+        if (item.artifacts.poc_email) {
+          actContainer.innerHTML += `<a href="mailto:${item.artifacts.poc_email}" class="bg-slate-800 hover:bg-slate-700 text-blue-300 px-3 py-1.5 rounded-lg border border-slate-700">✉️ Email POC</a>`;
+        }
+        if (item.artifacts.naics_code) {
+          actContainer.innerHTML += `<span class="bg-slate-800 text-slate-300 px-2.5 py-1.5 rounded-lg border border-slate-700">NAICS: ${item.artifacts.naics_code}</span>`;
+        }
+        if (item.artifacts.set_aside) {
+          actContainer.innerHTML += `<span class="bg-slate-800 text-amber-300 px-2.5 py-1.5 rounded-lg border border-slate-700">Set-Aside: ${item.artifacts.set_aside}</span>`;
+        }
+      } else if (!isSam && item.artifacts) {
         if (item.artifacts.google_patents) {
-          artContainer.innerHTML += `<a href="${item.artifacts.google_patents}" target="_blank" class="bg-slate-800 hover:bg-slate-700 text-emerald-400 px-2.5 py-1 rounded border border-slate-700">Google Patents ↗</a>`;
+          actContainer.innerHTML += `<a href="${item.artifacts.google_patents}" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition font-sans font-medium">Google Patents ↗</a>`;
         }
         if (item.artifacts.uspto_url) {
-          artContainer.innerHTML += `<a href="${item.artifacts.uspto_url}" target="_blank" class="bg-slate-800 hover:bg-slate-700 text-blue-400 px-2.5 py-1 rounded border border-slate-700">USPTO Portal ↗</a>`;
-        }
-        if (item.artifacts.ipc_codes && Array.isArray(item.artifacts.ipc_codes)) {
-          item.artifacts.ipc_codes.forEach(ipc => {
-            artContainer.innerHTML += `<span class="bg-slate-800 text-slate-300 px-2.5 py-1 rounded border border-slate-700">IPC: ${ipc}</span>`;
-          });
+          actContainer.innerHTML += `<a href="${item.artifacts.uspto_url}" target="_blank" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 px-3 py-1.5 rounded-lg border border-slate-700">USPTO Portal ↗</a>`;
         }
       }
 
-      // Markdown
-      const mdContent = item.rich_content_markdown || '_No detailed synthesis report generated yet._';
+      // Markdown Synthesis
+      const mdContent = item.rich_content_markdown || '_No synthesis report generated._';
       document.getElementById('modal-markdown').innerHTML = marked.parse(mdContent);
 
       document.getElementById('modal').classList.remove('hidden');
@@ -363,15 +418,17 @@
       document.getElementById('modal').classList.add('hidden');
     }
 
-    async function triggerScan() {
-      const btn = document.getElementById('trigger-btn');
+    async function triggerScan(type) {
+      const btn = document.getElementById(type === 'sam' ? 'trigger-sam-btn' : 'trigger-uspto-btn');
+      const originalText = btn.innerHTML;
       btn.disabled = true;
       btn.innerHTML = '<span>⏳</span><span>Scanning...</span>';
 
       try {
-        const res = await fetch('/api/trigger/uspto', { method: 'POST' });
+        const endpoint = type === 'sam' ? '/api/trigger/sam' : '/api/trigger/uspto';
+        const res = await fetch(endpoint, { method: 'POST' });
         if (res.ok) {
-          showToast('USPTO event triggered and enqueued into pipeline!');
+          showToast(`${type === 'sam' ? 'SAM.gov' : 'USPTO'} opportunities scanned and enqueued!`);
         } else {
           showToast('Trigger failed');
         }
@@ -380,15 +437,15 @@
       } finally {
         setTimeout(() => {
           btn.disabled = false;
-          btn.innerHTML = '<span>⚡</span><span>Scan USPTO</span>';
-        }, 1500);
+          btn.innerHTML = originalText;
+        }, 1200);
       }
     }
 
     function showToast(message) {
       const container = document.getElementById('toast-container');
       const toast = document.createElement('div');
-      toast.className = 'bg-slate-900 border border-emerald-500/50 shadow-xl shadow-black/50 text-white text-xs px-4 py-3 rounded-xl pointer-events-auto flex items-center space-x-2 card-enter';
+      toast.className = 'bg-slate-900 border border-blue-500/50 shadow-xl shadow-black/50 text-white text-xs px-4 py-3 rounded-xl pointer-events-auto flex items-center space-x-2 card-enter';
       toast.innerHTML = `<span>🔔</span><span class="font-medium">${message}</span>`;
       container.appendChild(toast);
       setTimeout(() => {
@@ -396,7 +453,6 @@
       }, 4000);
     }
 
-    // Init
     window.addEventListener('DOMContentLoaded', () => {
       loadOutputs();
       connectWebSocket();

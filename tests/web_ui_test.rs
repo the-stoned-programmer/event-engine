@@ -49,10 +49,22 @@ async fn test_web_ui_endpoints_and_websocket_broadcast() {
     let index_res = client.get(&base_url).send().await.unwrap();
     assert_eq!(index_res.status(), 200);
     let html = index_res.text().await.unwrap();
-    assert!(html.contains("USPTO Patent Intelligence"));
+    assert!(html.contains("Universal Explorer"));
+    assert!(html.contains("Scan SAM.gov"));
     assert!(html.contains("Scan USPTO"));
 
-    // 2. Test GET /api/outputs returns the inserted record
+    // 2. Test POST /api/trigger/sam
+    let sam_trigger_res = client
+        .post(format!("{}/api/trigger/sam", base_url))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(sam_trigger_res.status(), 202);
+    let trigger_body: serde_json::Value = sam_trigger_res.json().await.unwrap();
+    assert_eq!(trigger_body["status"], "triggered_sam_batch");
+    assert_eq!(trigger_body["count"], 5);
+
+    // 3. Test GET /api/outputs returns the inserted record
     let outputs_res = client
         .get(format!("{}/api/outputs?workflow_id=uspto_patents", base_url))
         .send()

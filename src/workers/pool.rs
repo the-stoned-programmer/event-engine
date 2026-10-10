@@ -82,7 +82,21 @@ impl Worker {
             || task.payload.contains("USPTO")
             || task.payload.contains("Patent");
 
-        let system_prompt = if is_patent_task {
+        let is_sam_task = task.event_source == "sam_web_trigger"
+            || task.payload.contains("SAM.gov")
+            || task.payload.contains("Solicitation")
+            || task.payload.contains("W9124D")
+            || task.payload.contains("70FA60")
+            || task.payload.contains("N00024")
+            || task.payload.contains("FA8726")
+            || task.payload.contains("140D04");
+
+        let system_prompt = if is_sam_task {
+            format!(
+                "You are an expert federal government contracting strategist and proposal director running on tier {} using model {}. Analyze this SAM.gov federal procurement opportunity. Generate an exhaustive capture report with exact markdown sections: ## Scope & Objectives, ## Key Requirements & Eligibility, and ## Action Plan. Start with a 1-2 sentence executive summary at the very top.",
+                self.tier, tier_config.model
+            )
+        } else if is_patent_task {
             format!(
                 "You are an expert patent attorney and commercial IP strategist running on tier {} using model {}. Analyze this utility patent that has entered or is entering the public domain. Generate an exhaustive report with exact markdown sections: ## Core Innovation, ## Commercial Opportunity, and ## Key Claims Breakdown. Start with a 1-2 sentence executive summary at the very top.",
                 self.tier, tier_config.model
@@ -114,8 +128,57 @@ impl Worker {
                     error!("Failed to mark task {} as completed in queue: {}", task.id, e);
                 }
 
+                // If this is a SAM.gov contract workflow task
+                if is_sam_task {
+                    let (sol_num, title, event_type) = Self::extract_sam_meta(&task);
+                    let output_id = format!("out-{}", sol_num.to_lowercase().replace(['/', ' '], "-"));
+                    let lines: Vec<&str> = completion_text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+                    let summary = lines.first().copied().unwrap_or("Federal procurement solicitation analysis.");
+
+                    let sam_url = format!("https://sam.gov/opp/{}/view", sol_num);
+                    let artifacts = serde_json::json!({
+                        "sam_gov_url": sam_url,
+                        "attachments": [
+                            {"title": "Solicitation Statement of Work.pdf", "url": format!("https://sam.gov/files/{}_sow.pdf", sol_num)},
+                            {"title": "Section L & M Evaluation Criteria.docx", "url": format!("https://sam.gov/files/{}_eval.docx", sol_num)}
+                        ],
+                        "poc_email": "contracting.officer@agency.gov",
+                        "naics_code": "541512",
+                        "set_aside": "Total Small Business"
+                    });
+
+                    let record = SystemOutputRecord {
+                        id: output_id.clone(),
+                        workflow_id: "sam_gov_contracts".to_string(),
+                        event_type,
+                        title: title.clone(),
+                        summary: Some(summary.to_string()),
+                        status: "completed".to_string(),
+                        assigned_tier: self.tier.as_str().to_string(),
+                        payload: serde_json::json!({"solicitation_number": sol_num, "payload": task.payload}),
+                        artifacts,
+                        rich_content_markdown: Some(completion_text.clone()),
+                        created_at: chrono::Utc::now().to_rfc3339(),
+                    };
+
+                    if let Err(e) = self.queue.upsert_system_output(&record) {
+                        error!("Failed to upsert system output {}: {}", output_id, e);
+                    } else {
+                        info!("Saved SAM contract synthesis to system_outputs: {}", output_id);
+                        if let Some(ref bcast) = self.ws_broadcast {
+                            let frame = serde_json::json!({
+                                "workflow_id": "sam_gov_contracts",
+                                "action": "WORKER_COMPLETED",
+                                "id": output_id,
+                                "title": title,
+                                "assigned_tier": self.tier.as_str()
+                            });
+                            let _ = bcast.send(frame.to_string());
+                        }
+                    }
+                }
                 // If this is a patent workflow task, save to system_outputs & push via WebSocket
-                if is_patent_task {
+                else if is_patent_task {
                     let (patent_num, title, event_type) = Self::extract_patent_meta(&task);
                     let output_id = format!("out-{}", patent_num.to_lowercase().replace(' ', ""));
                     let lines: Vec<&str> = completion_text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
@@ -275,5 +338,34 @@ impl Worker {
         };
 
         (patent_num, title, event_type)
+    }
+
+    /// Extracts solicitation number, title, and event type from a SAM.gov task record.
+    fn extract_sam_meta(task: &TaskRecord) -> (String, String, String) {
+        let sol_num = task
+            .payload
+            .split_whitespace()
+            .find(|w| {
+                let clean = w.trim_matches(|c: char| !c.is_alphanumeric() && c != '-');
+                clean.len() >= 8 && clean.chars().any(|c| c.is_ascii_digit()) && clean.chars().any(|c| c.is_ascii_uppercase())
+            })
+            .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric() && c != '-').to_string())
+            .unwrap_or_else(|| format!("SOL-{}", &task.id.replace('-', "")[..8]));
+
+        let title = if let Some(dash_pos) = task.payload.find(" - ") {
+            let rem = &task.payload[dash_pos + 3..];
+            let end = rem.find('.').unwrap_or(rem.len().min(90));
+            format!("{} - {}", sol_num, rem[..end].trim())
+        } else {
+            format!("{} - Federal Contract Solicitation", sol_num)
+        };
+
+        let event_type = if task.payload.to_lowercase().contains("presolicitation") || task.payload.contains("Type: p") {
+            "contract.presolicitation".to_string()
+        } else {
+            "contract.solicitation".to_string()
+        };
+
+        (sol_num, title, event_type)
     }
 }
