@@ -28,6 +28,7 @@ thiserror = "2.0"
 tempfile = "3.17"
 scraper = "0.22"
 htmd = "0.1"
+tokio-util = "0.7"
 
 [dev-dependencies]
 tokio-test = "0.4"
