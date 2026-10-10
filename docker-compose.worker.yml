@@ -1,0 +1,37 @@
+services:
+  # USPTO Patent Expiration Listener Service
+  uspto-listener:
+    build:
+      context: .
+      dockerfile: Dockerfile.uspto
+    command: ["python", "listeners/uspto_listener.py", "--interval", "60"]
+    volumes:
+      - ./listeners:/app/listeners:ro
+      - ./schemas:/app/schemas:ro
+    environment:
+      - ENGINE_URL=http://host.docker.internal:8080
+      - USPTO_API_KEY=${USPTO_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  # USPTO Patent Intelligence Worker Service
+  patent-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.uspto
+    command: ["python", "workers/patent_worker.py", "--interval", "3.0"]
+    volumes:
+      - ./data:/app/data
+      - ./workers:/app/workers:ro
+      - ./schemas:/app/schemas:ro
+    environment:
+      - DB_PATH=/app/data/queue.db
+      - ENGINE_URL=http://host.docker.internal:8080
+      - OLLAYA_URL=http://host.docker.internal:11435
+      - OLLAMA_URL=http://host.docker.internal:11434/v1
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

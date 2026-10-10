@@ -73,6 +73,8 @@ enum Commands {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    event_engine::config::load_env_files();
+
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
@@ -161,8 +163,8 @@ async fn run_coordinator(
         }
     });
 
-    // 2. Start HTTP Webhook Listener
-    let http_listener = HttpWebhookListener::new(initial_config.http_port);
+    // 2. Start HTTP Webhook & Web UI Listener
+    let http_listener = HttpWebhookListener::new(initial_config.http_port).with_queue(queue.clone());
     let tx_http = event_tx.clone();
     let cancel_http = cancel_token.clone();
     tokio::spawn(async move {

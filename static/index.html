@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>USPTO Patent Intelligence Hub | Event Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#f0fdf4', 500: '#10b981', 600: '#059669', 700: '#047857' },
+            slate: { 850: '#151e2e', 900: '#0f172a', 950: '#080d1a' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .pulse-live { animation: pulse-dot 2s infinite ease-in-out; }
+    .card-enter { animation: fadeIn 0.3s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased flex flex-col selection:bg-emerald-500 selection:text-white">
+
+  <!-- Top Navigation -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="h-9 w-9 rounded-lg bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20 font-bold text-white text-lg">
+          ⚖️
+        </div>
+        <div>
+          <span class="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">USPTO Patent Intelligence</span>
+          <span class="ml-2 text-xs font-mono uppercase bg-emerald-950 text-emerald-400 border border-emerald-800/80 px-2 py-0.5 rounded-full">Event Engine</span>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-4">
+        <!-- Live WebSocket Pill -->
+        <div id="ws-badge" class="flex items-center space-x-2 text-xs font-mono px-3 py-1.5 rounded-full border border-slate-800 bg-slate-900 text-slate-400">
+          <span id="ws-dot" class="h-2 w-2 rounded-full bg-amber-400 pulse-live"></span>
+          <span id="ws-text">Connecting...</span>
+        </div>
+
+        <!-- Trigger Button -->
+        <button id="trigger-btn" onclick="triggerScan()" class="flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition shadow-md shadow-emerald-600/20 active:scale-95">
+          <span>⚡</span>
+          <span>Scan USPTO</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full space-y-6">
+
+    <!-- KPI Row -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
+          <span>Tier 1 Commercial</span>
+          <span class="text-emerald-400 text-base">💎</span>
+        </div>
+        <div class="mt-2 flex items-baseline space-x-2">
+          <span id="kpi-tier1" class="text-3xl font-extrabold text-white">0</span>
+          <span class="text-xs text-emerald-400 font-medium">High Value IP</span>
+        </div>
+        <div class="mt-1 text-xs text-slate-400">Ready for productization</div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
+          <span>Expiring Soon</span>
+          <span class="text-amber-400 text-base">⏳</span>
+        </div>
+        <div class="mt-2 flex items-baseline space-x-2">
+          <span id="kpi-expiring" class="text-3xl font-extrabold text-white">0</span>
+          <span class="text-xs text-amber-400 font-medium">&lt; 60 Days</span>
+        </div>
+        <div class="mt-1 text-xs text-slate-400">Statutory 20-Yr Term End</div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
+          <span>Lapsed Early</span>
+          <span class="text-rose-400 text-base">⚠️</span>
+        </div>
+        <div class="mt-2 flex items-baseline space-x-2">
+          <span id="kpi-lapsed" class="text-3xl font-extrabold text-white">0</span>
+          <span class="text-xs text-rose-400 font-medium">Fee Related</span>
+        </div>
+        <div class="mt-1 text-xs text-slate-400">30–180 Days Window Closed</div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
+          <span>Total Synthesized</span>
+          <span class="text-blue-400 text-base">📑</span>
+        </div>
+        <div class="mt-2 flex items-baseline space-x-2">
+          <span id="kpi-total" class="text-3xl font-extrabold text-white">0</span>
+          <span class="text-xs text-blue-400 font-medium">Public Domain</span>
+        </div>
+        <div class="mt-1 text-xs text-slate-400">Full claims & synthesis reports</div>
+      </div>
+    </section>
+
+    <!-- Filter and Search Bar -->
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
+      <div class="flex items-center space-x-1.5 overflow-x-auto text-xs pb-1 sm:pb-0 font-medium">
+        <button onclick="setFilter('all')" class="filter-btn px-3 py-1.5 rounded-lg transition bg-slate-800 text-white font-semibold" data-filter="all">All Patents</button>
+        <button onclick="setFilter('tier_1')" class="filter-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white" data-filter="tier_1">💎 Tier 1 High Value</button>
+        <button onclick="setFilter('tier_2')" class="filter-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white" data-filter="tier_2">⚙️ Tier 2 Niche</button>
+        <button onclick="setFilter('expired')" class="filter-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white" data-filter="expired">Lapsed Early</button>
+        <button onclick="setFilter('expiring_soon')" class="filter-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white" data-filter="expiring_soon">Expiring Soon</button>
+      </div>
+
+      <div class="relative sm:w-72">
+        <input type="text" id="search-input" oninput="renderOutputs()" placeholder="Search patent, title, IPC..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+      </div>
+    </div>
+
+    <!-- Patent Feed Grid -->
+    <section id="outputs-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <!-- Loading state -->
+      <div class="col-span-full py-16 text-center text-slate-500 font-mono text-xs">
+        Connecting to patent stream...
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal / Drawer for Full Synthesis Report -->
+  <div id="modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden card-enter">
+      <!-- Modal Header -->
+      <div class="p-6 border-b border-slate-800 flex items-start justify-between">
+        <div class="space-y-1">
+          <div class="flex items-center space-x-2">
+            <span id="modal-tier" class="px-2 py-0.5 rounded text-[11px] font-mono font-bold"></span>
+            <span id="modal-type" class="px-2 py-0.5 rounded text-[11px] font-mono"></span>
+          </div>
+          <h2 id="modal-title" class="text-xl font-bold text-white leading-tight"></h2>
+        </div>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl p-1 rounded-lg hover:bg-slate-800 transition">✕</button>
+      </div>
+
+      <!-- Modal Body (Markdown Synthesis) -->
+      <div class="p-6 overflow-y-auto space-y-6 text-sm text-slate-300 leading-relaxed">
+        <div id="modal-summary-box" class="bg-slate-950/80 border border-slate-800 p-4 rounded-xl text-slate-300 italic text-xs"></div>
+        
+        <!-- Artifacts Bar -->
+        <div id="modal-artifacts" class="flex flex-wrap gap-2 text-xs font-mono"></div>
+
+        <!-- Markdown Synthesis Content -->
+        <div id="modal-markdown" class="prose prose-invert prose-emerald max-w-none text-xs leading-relaxed space-y-3"></div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="p-4 border-t border-slate-800 bg-slate-950 flex justify-between items-center text-xs text-slate-500 font-mono">
+        <span id="modal-id"></span>
+        <button onclick="closeModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-1.5 rounded-lg transition font-medium">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+  <!-- Client-side Logic -->
+  <script>
+    let allOutputs = [];
+    let currentFilter = 'all';
+    let socket = null;
+
+    // Fetch initial list
+    async function loadOutputs() {
+      try {
+        const res = await fetch('/api/outputs?workflow_id=uspto_patents&limit=100');
+        if (res.ok) {
+          allOutputs = await res.json();
+          updateKPIs();
+          renderOutputs();
+        }
+      } catch (err) {
+        console.error('Failed to load initial outputs:', err);
+      }
+    }
+
+    // Connect WebSocket
+    function connectWebSocket() {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${proto}//${window.location.host}/ws`;
+
+      socket = new WebSocket(wsUrl);
+
+      socket.onopen = () => {
+        document.getElementById('ws-dot').className = 'h-2 w-2 rounded-full bg-emerald-400 pulse-live';
+        document.getElementById('ws-text').textContent = 'Live Feed Connected';
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const frame = JSON.parse(event.data);
+          if (frame.action === 'WORKER_COMPLETED') {
+            showToast(`New Synthesis: ${frame.title}`);
+            loadOutputs(); // Refresh list to get full content
+          }
+        } catch (e) {
+          console.error('WS Frame error:', e);
+        }
+      };
+
+      socket.onclose = () => {
+        document.getElementById('ws-dot').className = 'h-2 w-2 rounded-full bg-amber-400 pulse-live';
+        document.getElementById('ws-text').textContent = 'Reconnecting...';
+        setTimeout(connectWebSocket, 3000);
+      };
+    }
+
+    function updateKPIs() {
+      const tier1 = allOutputs.filter(o => o.assigned_tier === 'tier_1').length;
+      const expiring = allOutputs.filter(o => o.event_type === 'patent.expiring_soon').length;
+      const lapsed = allOutputs.filter(o => o.event_type === 'patent.expired').length;
+
+      document.getElementById('kpi-tier1').textContent = tier1;
+      document.getElementById('kpi-expiring').textContent = expiring;
+      document.getElementById('kpi-lapsed').textContent = lapsed;
+      document.getElementById('kpi-total').textContent = allOutputs.length;
+    }
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        if (btn.dataset.filter === filter) {
+          btn.className = 'filter-btn px-3 py-1.5 rounded-lg transition bg-slate-800 text-white font-semibold';
+        } else {
+          btn.className = 'filter-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white';
+        }
+      });
+      renderOutputs();
+    }
+
+    function renderOutputs() {
+      const container = document.getElementById('outputs-container');
+      const search = (document.getElementById('search-input').value || '').toLowerCase();
+
+      const filtered = allOutputs.filter(item => {
+        if (currentFilter === 'tier_1' && item.assigned_tier !== 'tier_1') return false;
+        if (currentFilter === 'tier_2' && item.assigned_tier !== 'tier_2') return false;
+        if (currentFilter === 'expired' && item.event_type !== 'patent.expired') return false;
+        if (currentFilter === 'expiring_soon' && item.event_type !== 'patent.expiring_soon') return false;
+
+        if (search) {
+          const matchTitle = (item.title || '').toLowerCase().includes(search);
+          const matchSummary = (item.summary || '').toLowerCase().includes(search);
+          return matchTitle || matchSummary;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full py-16 text-center text-slate-500 font-mono text-xs">
+            No patents matching current filter. Trigger a scan above to ingest high-value patents.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const isTier1 = item.assigned_tier === 'tier_1';
+        const tierBadge = isTier1
+          ? '<span class="bg-emerald-950 text-emerald-400 border border-emerald-800/80 px-2 py-0.5 rounded text-[10px] font-mono font-bold">💎 TIER 1 COMMERCIAL</span>'
+          : '<span class="bg-amber-950 text-amber-400 border border-amber-800/80 px-2 py-0.5 rounded text-[10px] font-mono font-bold">⚙️ TIER 2 NICHE</span>';
+
+        const typeBadge = item.event_type === 'patent.expired'
+          ? '<span class="bg-rose-950 text-rose-400 border border-rose-800/80 px-2 py-0.5 rounded text-[10px] font-mono">Lapsed Early</span>'
+          : '<span class="bg-blue-950 text-blue-400 border border-blue-800/80 px-2 py-0.5 rounded text-[10px] font-mono">Expiring Soon</span>';
+
+        const gPatentLink = item.artifacts && item.artifacts.google_patents
+          ? `<a href="${item.artifacts.google_patents}" target="_blank" onclick="event.stopPropagation()" class="text-emerald-400 hover:underline flex items-center space-x-1"><span>Google Patents ↗</span></a>`
+          : '';
+
+        return `
+          <div onclick="openModal('${item.id}')" class="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-5 flex flex-col justify-between cursor-pointer hover:shadow-lg transition group card-enter">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                ${tierBadge}
+                ${typeBadge}
+              </div>
+              <h3 class="font-bold text-sm text-white group-hover:text-emerald-400 transition leading-snug line-clamp-2">
+                ${item.title}
+              </h3>
+              <p class="text-xs text-slate-400 line-clamp-3 leading-relaxed">
+                ${item.summary || 'Click to view full innovation analysis and commercial synthesis report.'}
+              </p>
+            </div>
+
+            <div class="pt-4 mt-4 border-t border-slate-800/80 flex items-center justify-between text-[11px] font-mono text-slate-500">
+              <span>${new Date(item.created_at).toLocaleDateString()}</span>
+              ${gPatentLink}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openModal(id) {
+      const item = allOutputs.find(o => o.id === id);
+      if (!item) return;
+
+      document.getElementById('modal-title').textContent = item.title;
+      document.getElementById('modal-id').textContent = `Record ID: ${item.id}`;
+
+      const tierEl = document.getElementById('modal-tier');
+      if (item.assigned_tier === 'tier_1') {
+        tierEl.className = 'px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950 text-emerald-400 border border-emerald-800';
+        tierEl.textContent = '💎 TIER 1 - HIGH COMMERCIAL POTENTIAL';
+      } else {
+        tierEl.className = 'px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-950 text-amber-400 border border-amber-800';
+        tierEl.textContent = '⚙️ TIER 2 - NICHE / ROUTINE';
+      }
+
+      const typeEl = document.getElementById('modal-type');
+      typeEl.className = item.event_type === 'patent.expired'
+        ? 'px-2 py-0.5 rounded text-[11px] font-mono bg-rose-950 text-rose-400 border border-rose-800'
+        : 'px-2 py-0.5 rounded text-[11px] font-mono bg-blue-950 text-blue-400 border border-blue-800';
+      typeEl.textContent = item.event_type === 'patent.expired' ? 'Lapsed Early (Fee Related)' : '20-Year Term Expiry';
+
+      document.getElementById('modal-summary-box').textContent = item.summary || 'No summary available.';
+
+      // Artifacts
+      const artContainer = document.getElementById('modal-artifacts');
+      artContainer.innerHTML = '';
+      if (item.artifacts) {
+        if (item.artifacts.google_patents) {
+          artContainer.innerHTML += `<a href="${item.artifacts.google_patents}" target="_blank" class="bg-slate-800 hover:bg-slate-700 text-emerald-400 px-2.5 py-1 rounded border border-slate-700">Google Patents ↗</a>`;
+        }
+        if (item.artifacts.uspto_url) {
+          artContainer.innerHTML += `<a href="${item.artifacts.uspto_url}" target="_blank" class="bg-slate-800 hover:bg-slate-700 text-blue-400 px-2.5 py-1 rounded border border-slate-700">USPTO Portal ↗</a>`;
+        }
+        if (item.artifacts.ipc_codes && Array.isArray(item.artifacts.ipc_codes)) {
+          item.artifacts.ipc_codes.forEach(ipc => {
+            artContainer.innerHTML += `<span class="bg-slate-800 text-slate-300 px-2.5 py-1 rounded border border-slate-700">IPC: ${ipc}</span>`;
+          });
+        }
+      }
+
+      // Markdown
+      const mdContent = item.rich_content_markdown || '_No detailed synthesis report generated yet._';
+      document.getElementById('modal-markdown').innerHTML = marked.parse(mdContent);
+
+      document.getElementById('modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modal').classList.add('hidden');
+    }
+
+    async function triggerScan() {
+      const btn = document.getElementById('trigger-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳</span><span>Scanning...</span>';
+
+      try {
+        const res = await fetch('/api/trigger/uspto', { method: 'POST' });
+        if (res.ok) {
+          showToast('USPTO event triggered and enqueued into pipeline!');
+        } else {
+          showToast('Trigger failed');
+        }
+      } catch (e) {
+        showToast('Error connecting to backend');
+      } finally {
+        setTimeout(() => {
+          btn.disabled = false;
+          btn.innerHTML = '<span>⚡</span><span>Scan USPTO</span>';
+        }, 1500);
+      }
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'bg-slate-900 border border-emerald-500/50 shadow-xl shadow-black/50 text-white text-xs px-4 py-3 rounded-xl pointer-events-auto flex items-center space-x-2 card-enter';
+      toast.innerHTML = `<span>🔔</span><span class="font-medium">${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.remove();
+      }, 4000);
+    }
+
+    // Init
+    window.addEventListener('DOMContentLoaded', () => {
+      loadOutputs();
+      connectWebSocket();
+    });
+  </script>
+</body>
+</html>

@@ -50,6 +50,7 @@ async fn test_end_to_end_pipeline() {
     let mut config = EngineConfig::default();
     config.inbox_dir = inbox_dir.clone();
     config.default_output_dir = outputs_dir.clone();
+    config.classifier.timeout_ms = 100;
     config.tiers.tier1_local.provider_url = mock_llm.uri();
     config.tiers.tier1_local.model = "qwen2.5-coder:latest".to_string();
 
@@ -92,6 +93,7 @@ async fn test_end_to_end_pipeline() {
     // 5. Drop task into watched inbox
     let task_payload = json!({
         "payload": "Format this event end to end",
+        "tier": "tier1_local",
         "target_output_path": target_output_file.to_str().unwrap()
     });
     let task_file = inbox_dir.join("task.json");

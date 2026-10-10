@@ -24,6 +24,7 @@ services:
       - ./config.toml:/app/config.toml:ro
       - ./outputs:/app/outputs
     environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
     restart: unless-stopped
 
@@ -38,5 +39,6 @@ services:
       - ./config.toml:/app/config.toml:ro
       - ./outputs:/app/outputs
     environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
     restart: unless-stopped

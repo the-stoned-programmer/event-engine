@@ -6,4 +6,6 @@ outputs/
 inbox/
 data/
 .env
+.envrc
+*.env*
 .DS_Store

@@ -26,18 +26,18 @@ timeout_secs = 60
 
 # Tier 2: Weakest / Fast Frontier model for moderate or time-sensitive tasks
 [tiers.tier2_fast]
-provider_url = "https://api.openai.com/v1"
-model = "gpt-4o-mini"
-api_key_env = "OPENAI_API_KEY"
+provider_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+model = "gemini-2.5-flash"
+api_key_env = "GEMINI_API_KEY"
 concurrency = 5
 can_escalate = true
 timeout_secs = 60
 
 # Tier 3: Top-tier Frontier model for heavy documents, complex reasoning, or vision
 [tiers.tier3_heavy]
-provider_url = "https://api.openai.com/v1"
-model = "gpt-4o"
-api_key_env = "OPENAI_API_KEY"
+provider_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+model = "gemini-2.5-pro"
+api_key_env = "GEMINI_API_KEY"
 concurrency = 5
 can_escalate = false
 timeout_secs = 120

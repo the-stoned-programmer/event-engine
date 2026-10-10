@@ -108,6 +108,12 @@ impl LlmClient {
             if let Ok(header_val) = HeaderValue::from_str(&auth_val) {
                 headers.insert(AUTHORIZATION, header_val);
             }
+            if let Ok(goog_val) = HeaderValue::from_str(&api_key) {
+                headers.insert(
+                    reqwest::header::HeaderName::from_static("x-goog-api-key"),
+                    goog_val,
+                );
+            }
         }
 
         let request = ChatCompletionRequest {

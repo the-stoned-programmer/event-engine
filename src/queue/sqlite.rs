@@ -1,10 +1,36 @@
 use crate::event::{ActionIntent, ClassifiedEvent, TaskRecord, TaskStatus, Tier};
 use chrono::{DateTime, Duration, Utc};
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension, TransactionBehavior};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tracing::{info, warn};
+
+/// System output record stored in SQLite table `system_outputs`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SystemOutputRecord {
+    pub id: String,
+    #[serde(default = "default_workflow_id")]
+    pub workflow_id: String,
+    pub event_type: String,
+    pub title: String,
+    pub summary: Option<String>,
+    pub status: String,
+    pub assigned_tier: String,
+    pub payload: serde_json::Value,
+    pub artifacts: serde_json::Value,
+    pub rich_content_markdown: Option<String>,
+    #[serde(default = "default_timestamp_str")]
+    pub created_at: String,
+}
+
+fn default_workflow_id() -> String {
+    "uspto_patents".to_string()
+}
+fn default_timestamp_str() -> String {
+    Utc::now().to_rfc3339()
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum QueueError {
@@ -108,7 +134,26 @@ impl PersistentQueue {
              CREATE INDEX IF NOT EXISTS idx_tasks_tier_status 
                  ON tasks(tier, status, created_at);
              CREATE INDEX IF NOT EXISTS idx_tasks_status_claimed 
-                 ON tasks(status, claimed_at);",
+                 ON tasks(status, claimed_at);
+
+             CREATE TABLE IF NOT EXISTS system_outputs (
+                 id TEXT PRIMARY KEY,
+                 workflow_id TEXT DEFAULT 'uspto_patents',
+                 event_type TEXT,
+                 title TEXT,
+                 summary TEXT,
+                 status TEXT,
+                 assigned_tier TEXT,
+                 payload JSON,
+                 artifacts JSON,
+                 rich_content_markdown TEXT,
+                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+             );
+
+             CREATE INDEX IF NOT EXISTS idx_system_outputs_workflow 
+                 ON system_outputs(workflow_id, created_at);
+             CREATE INDEX IF NOT EXISTS idx_system_outputs_tier 
+                 ON system_outputs(assigned_tier, status);",
         )?;
 
         Ok(())
@@ -423,6 +468,126 @@ impl PersistentQueue {
             created_at,
             claimed_at,
             completed_at,
+        })
+    }
+
+    /// Upserts a system output record (used by workflows like USPTO Patent Intelligence).
+    pub fn upsert_system_output(&self, record: &SystemOutputRecord) -> Result<()> {
+        let conn = self.conn.lock().map_err(|_| QueueError::LockPoisoned)?;
+        let payload_json = serde_json::to_string(&record.payload)?;
+        let artifacts_json = serde_json::to_string(&record.artifacts)?;
+
+        conn.execute(
+            "INSERT INTO system_outputs (
+                id, workflow_id, event_type, title, summary, status,
+                assigned_tier, payload, artifacts, rich_content_markdown, created_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+             ON CONFLICT(id) DO UPDATE SET
+                workflow_id = excluded.workflow_id,
+                event_type = excluded.event_type,
+                title = excluded.title,
+                summary = excluded.summary,
+                status = excluded.status,
+                assigned_tier = excluded.assigned_tier,
+                payload = excluded.payload,
+                artifacts = excluded.artifacts,
+                rich_content_markdown = excluded.rich_content_markdown",
+            params![
+                record.id,
+                record.workflow_id,
+                record.event_type,
+                record.title,
+                record.summary,
+                record.status,
+                record.assigned_tier,
+                payload_json,
+                artifacts_json,
+                record.rich_content_markdown,
+                record.created_at,
+            ],
+        )?;
+
+        Ok(())
+    }
+
+    /// Lists system output records filtered by workflow and tier.
+    pub fn list_system_outputs(
+        &self,
+        workflow_id: Option<&str>,
+        tier: Option<&str>,
+        limit: usize,
+    ) -> Result<Vec<SystemOutputRecord>> {
+        let conn = self.conn.lock().map_err(|_| QueueError::LockPoisoned)?;
+        let mut query = String::from(
+            "SELECT id, workflow_id, event_type, title, summary, status,
+                    assigned_tier, payload, artifacts, rich_content_markdown, created_at
+             FROM system_outputs WHERE 1=1",
+        );
+
+        let mut params_vec: Vec<rusqlite::types::Value> = Vec::new();
+
+        if let Some(wf) = workflow_id {
+            query.push_str(" AND workflow_id = ?");
+            params_vec.push(rusqlite::types::Value::Text(wf.to_string()));
+        }
+
+        if let Some(t) = tier {
+            query.push_str(" AND assigned_tier = ?");
+            params_vec.push(rusqlite::types::Value::Text(t.to_string()));
+        }
+
+        query.push_str(" ORDER BY created_at DESC LIMIT ?");
+        params_vec.push(rusqlite::types::Value::Integer(limit as i64));
+
+        let mut stmt = conn.prepare(&query)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(params_vec), |row| {
+            Self::row_to_system_output(row)
+        })?;
+
+        let mut outputs = Vec::new();
+        for r in rows {
+            outputs.push(r?);
+        }
+        Ok(outputs)
+    }
+
+    /// Fetches a single system output by ID.
+    pub fn get_system_output(&self, id: &str) -> Result<Option<SystemOutputRecord>> {
+        let conn = self.conn.lock().map_err(|_| QueueError::LockPoisoned)?;
+
+        conn.query_row(
+            "SELECT id, workflow_id, event_type, title, summary, status,
+                    assigned_tier, payload, artifacts, rich_content_markdown, created_at
+             FROM system_outputs WHERE id = ?1",
+            params![id],
+            |row| Self::row_to_system_output(row),
+        )
+        .optional()
+        .map_err(QueueError::Sqlite)
+    }
+
+    /// Converts a rusqlite row to a `SystemOutputRecord`.
+    fn row_to_system_output(row: &rusqlite::Row) -> rusqlite::Result<SystemOutputRecord> {
+        let payload_str: String = row.get(7)?;
+        let artifacts_str: String = row.get(8)?;
+
+        let payload = serde_json::from_str(&payload_str)
+            .unwrap_or(serde_json::Value::Null);
+        let artifacts = serde_json::from_str(&artifacts_str)
+            .unwrap_or(serde_json::Value::Null);
+
+        Ok(SystemOutputRecord {
+            id: row.get(0)?,
+            workflow_id: row.get(1)?,
+            event_type: row.get(2)?,
+            title: row.get(3)?,
+            summary: row.get(4)?,
+            status: row.get(5)?,
+            assigned_tier: row.get(6)?,
+            payload,
+            artifacts,
+            rich_content_markdown: row.get(9)?,
+            created_at: row.get(10)?,
         })
     }
 }

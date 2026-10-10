@@ -133,7 +133,43 @@ impl TierConfig {
                 }
             }
         }
+        // Auto-detect common frontier keys (Gemini, OpenAI) from environment
+        if let Ok(val) = env::var("GEMINI_API_KEY") {
+            if !val.trim().is_empty() {
+                return Some(val);
+            }
+        }
+        if let Ok(val) = env::var("OPENAI_API_KEY") {
+            if !val.trim().is_empty() {
+                return Some(val);
+            }
+        }
         None
+    }
+}
+
+/// Automatically loads variables from .envrc and .env files if present.
+pub fn load_env_files() {
+    for filename in &[".envrc", ".env"] {
+        let path = Path::new(filename);
+        if path.exists() {
+            if let Ok(content) = std::fs::read_to_string(path) {
+                for line in content.lines() {
+                    let trimmed = line.trim();
+                    if trimmed.is_empty() || trimmed.starts_with('#') {
+                        continue;
+                    }
+                    let assignment = trimmed.strip_prefix("export ").unwrap_or(trimmed).trim();
+                    if let Some((key, val)) = assignment.split_once('=') {
+                        let k = key.trim();
+                        let v = val.trim().trim_matches('"').trim_matches('\'');
+                        if env::var(k).is_err() && !v.is_empty() {
+                            env::set_var(k, v);
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -176,19 +212,19 @@ impl Default for EngineConfig {
                     timeout_secs: 60,
                 },
                 tier2_fast: TierConfig {
-                    provider_url: "https://api.openai.com/v1".to_string(),
-                    model: "gpt-4o-mini".to_string(),
+                    provider_url: "https://generativelanguage.googleapis.com/v1beta/openai".to_string(),
+                    model: "gemini-2.5-flash".to_string(),
                     api_key: None,
-                    api_key_env: Some("OPENAI_API_KEY".to_string()),
+                    api_key_env: Some("GEMINI_API_KEY".to_string()),
                     concurrency: 5,
                     can_escalate: true,
                     timeout_secs: 60,
                 },
                 tier3_heavy: TierConfig {
-                    provider_url: "https://api.openai.com/v1".to_string(),
-                    model: "gpt-4o".to_string(),
+                    provider_url: "https://generativelanguage.googleapis.com/v1beta/openai".to_string(),
+                    model: "gemini-2.5-pro".to_string(),
                     api_key: None,
-                    api_key_env: Some("OPENAI_API_KEY".to_string()),
+                    api_key_env: Some("GEMINI_API_KEY".to_string()),
                     concurrency: 5,
                     can_escalate: false,
                     timeout_secs: 120,

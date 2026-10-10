@@ -223,3 +223,35 @@ fn test_persistent_db_reopen() {
         assert_eq!(task.unwrap().id, "task-disk");
     }
 }
+
+#[test]
+fn test_system_outputs_crud() {
+    use event_engine::queue::SystemOutputRecord;
+    use serde_json::json;
+
+    let queue = PersistentQueue::open_in_memory().unwrap();
+
+    let record = SystemOutputRecord {
+        id: "out-123".to_string(),
+        workflow_id: "uspto_patents".to_string(),
+        event_type: "patent.expired".to_string(),
+        title: "US10842100 - Autonomous Drone Navigation".to_string(),
+        summary: Some("Patent expired due to fee window; public domain IP.".to_string()),
+        status: "completed".to_string(),
+        assigned_tier: "tier_1".to_string(),
+        payload: json!({"patent_number": "US10842100"}),
+        artifacts: json!({"google_patents": "https://patents.google.com/patent/US10842100/en"}),
+        rich_content_markdown: Some("## Core Innovation\nAutonomous obstacle avoidance.".to_string()),
+        created_at: "2026-10-10T12:00:00Z".to_string(),
+    };
+
+    queue.upsert_system_output(&record).expect("Failed to upsert system output");
+
+    let retrieved = queue.get_system_output("out-123").unwrap().expect("Record should exist");
+    assert_eq!(retrieved.title, "US10842100 - Autonomous Drone Navigation");
+    assert_eq!(retrieved.assigned_tier, "tier_1");
+
+    let list = queue.list_system_outputs(Some("uspto_patents"), Some("tier_1"), 10).unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].id, "out-123");
+}
