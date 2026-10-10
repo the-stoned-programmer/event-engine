@@ -49,12 +49,12 @@ fn test_default_config_and_serialization() {
     let config = EngineConfig::default();
     assert_eq!(config.classifier.ollaya_url, "http://localhost:11435");
     assert_eq!(config.tiers.tier1_local.model, "qwen2.5-coder:latest");
-    assert_eq!(config.tiers.tier2_fast.model, "gemini-2.5-flash");
-    assert_eq!(config.tiers.tier3_heavy.model, "gemini-2.5-pro");
+    assert_eq!(config.tiers.tier2_fast.model, "gemini-3.8-flash");
+    assert_eq!(config.tiers.tier3_heavy.model, "gemini-3.1-pro-preview");
 
     let toml_str = config.to_toml().expect("failed to serialize default toml");
     assert!(toml_str.contains("qwen2.5-coder:latest"));
-    assert!(toml_str.contains("gemini-2.5-flash"));
+    assert!(toml_str.contains("gemini-3.8-flash"));
 
     let parsed: EngineConfig = toml::from_str(&toml_str).expect("failed to parse back toml");
     assert_eq!(parsed.tiers.tier1_local.model, config.tiers.tier1_local.model);

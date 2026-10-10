@@ -213,7 +213,7 @@ impl Default for EngineConfig {
                 },
                 tier2_fast: TierConfig {
                     provider_url: "https://generativelanguage.googleapis.com/v1beta/openai".to_string(),
-                    model: "gemini-2.5-flash".to_string(),
+                    model: "gemini-3.8-flash".to_string(),
                     api_key: None,
                     api_key_env: Some("GEMINI_API_KEY".to_string()),
                     concurrency: 5,
@@ -222,7 +222,7 @@ impl Default for EngineConfig {
                 },
                 tier3_heavy: TierConfig {
                     provider_url: "https://generativelanguage.googleapis.com/v1beta/openai".to_string(),
-                    model: "gemini-2.5-pro".to_string(),
+                    model: "gemini-3.1-pro-preview".to_string(),
                     api_key: None,
                     api_key_env: Some("GEMINI_API_KEY".to_string()),
                     concurrency: 5,

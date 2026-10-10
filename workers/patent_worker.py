@@ -223,7 +223,7 @@ Start with a 1-2 sentence executive summary at the very top.
                 url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
                 headers["Authorization"] = f"Bearer {gemini_key}"
                 headers["x-goog-api-key"] = gemini_key
-                model = "gemini-2.5-flash"
+                model = "gemini-3.8-flash"
             elif openai_key:
                 url = f"{self.llm_provider_url}/chat/completions"
                 headers["Authorization"] = f"Bearer {openai_key}"
