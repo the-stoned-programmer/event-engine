@@ -1,10 +1,10 @@
 use crate::config::HotReloadConfig;
 use crate::event::{ActionIntent, TaskRecord, Tier};
 use crate::queue::PersistentQueue;
+use crate::sink::FileSink;
 use crate::tools::ToolRegistry;
 use crate::workers::client::{ChatMessage, LlmClient};
 use crate::workers::escalation::EscalationManager;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Semaphore;
@@ -83,21 +83,9 @@ impl Worker {
         // 3. Dispatch to LLM provider
         match self.llm_client.chat_completion(&tier_config, messages).await {
             Ok(completion_text) => {
-                // Determine output destination path
-                let output_path = match &task.target_output_path {
-                    Some(custom) => PathBuf::from(custom),
-                    None => engine_config
-                        .default_output_dir
-                        .join(format!("{}.txt", task.id)),
-                };
-
-                // Write file to target path
-                if let Some(parent) = output_path.parent() {
-                    let _ = std::fs::create_dir_all(parent);
-                }
-
-                if let Err(write_err) = std::fs::write(&output_path, &completion_text) {
-                    error!("Failed to write output to {:?}: {}", output_path, write_err);
+                let file_sink = FileSink::new(&engine_config.default_output_dir);
+                if let Err(write_err) = file_sink.write_result(&task, &completion_text, &tier_config.model) {
+                    error!("Failed to write output: {}", write_err);
                     let _ = self.queue.fail_task(&task.id, &format!("Output write error: {}", write_err));
                     return;
                 }
@@ -106,15 +94,6 @@ impl Worker {
                 if let Err(e) = self.queue.complete_task(&task.id, &completion_text, &tier_config.model) {
                     error!("Failed to mark task {} as completed in queue: {}", task.id, e);
                 }
-
-                // Log required success notification
-                println!(
-                    "Success: event {} processed by {} ({}), written to {}",
-                    task.id,
-                    tier_config.model,
-                    self.tier,
-                    output_path.display()
-                );
             }
             Err(llm_err) => {
                 let err_str = llm_err.to_string();
