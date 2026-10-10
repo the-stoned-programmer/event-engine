@@ -260,44 +260,73 @@ async fn output_by_id_handler(
 async fn trigger_uspto_handler(
     State(state): State<Arc<AppState>>,
 ) -> impl IntoResponse {
-    // Generate a high-value synthetic patent event to test the pipeline live from the UI
-    let patent_number = format!("US{}", 10_000_000 + (rand_simple() % 1_500_000));
-    let title = format!("{} - Solid-State Battery Ceramic Electrolyte Composition", patent_number);
-    let payload_str = format!(
-        "USPTO Patent {} lapsed at 7.5-year maintenance fee window. Title: {}. IPC: H01M 10/0562. Ceramic solid electrolyte with high ionic conductivity (>10^-3 S/cm) for electric vehicle pouch cells.",
-        patent_number, title
-    );
+    // Generate a diverse cohort of high-value utility patents matching Condition A and Condition B
+    let candidates = [
+        (
+            "US10842100",
+            "US10842100 - Autonomous Multi-Rotor Drone Obstacle Avoidance via Stereo Optical Flow",
+            "patent.expired",
+            "condition_a_lapsed_early",
+            "USPTO Patent US10842100 lapsed at 7.5-year maintenance window (65 days ago). Title: US10842100 - Autonomous Multi-Rotor Drone Obstacle Avoidance. IPC: B64C 39/02, G05D 1/00. Real-time collision avoidance using dual stereo optical flow without GPS.",
+        ),
+        (
+            "US10492811",
+            "US10492811 - Solid-State Lithium Battery Composite Ceramic Garnet Electrolyte",
+            "patent.expired",
+            "condition_a_lapsed_early",
+            "USPTO Patent US10492811 lapsed at 3.5-year maintenance window (110 days ago). Title: US10492811 - Solid-State Lithium Battery Composite Ceramic Garnet Electrolyte. IPC: H01M 10/0562, C04B 35/48. Sintered garnet ceramic electrolyte with room-temperature conductivity >1.2 mS/cm.",
+        ),
+        (
+            "US7120489",
+            "US7120489 - Nanoparticle Lipid Envelope for Targeted mRNA Delivery",
+            "patent.expiring_soon",
+            "condition_b_statutory_20yr",
+            "USPTO Patent US7120489 reaching 20-year term expiration within 25 days. Title: US7120489 - Nanoparticle Lipid Envelope for Targeted mRNA Delivery. IPC: A61K 9/127, C12N 15/88. Ionizable cationic lipid nanoparticles for cytosolic release of modified mRNA.",
+        ),
+        (
+            "US7099912",
+            "US7099912 - Distributed Memory Cache Invalidation and Vector Indexing Protocol",
+            "patent.expiring_soon",
+            "condition_b_statutory_20yr",
+            "USPTO Patent US7099912 reaching 20-year term expiration within 45 days. Title: US7099912 - Distributed Memory Cache Invalidation and Vector Indexing Protocol. IPC: G06F 12/08, H04L 67/10. Consistent hashing ring with lock-free vector clock invalidations.",
+        ),
+        (
+            "US10293847",
+            "US10293847 - Robotic Surgical Articulator with Microfluidic Tactile Sensor Array",
+            "patent.expired",
+            "condition_a_lapsed_early",
+            "USPTO Patent US10293847 lapsed at 11.5-year maintenance window (95 days ago). Title: US10293847 - Robotic Surgical Articulator with Microfluidic Tactile Sensor Array. IPC: A61B 34/30, B25J 9/16. Multi-axis robotic end-effector with embedded microchannel pressure transducers.",
+        ),
+    ];
 
-    let event = RawEvent::new("uspto_web_trigger", payload_str)
-        .with_metadata(serde_json::json!({
-            "workflow_id": "uspto_patents",
-            "event_type": "patent.expired",
-            "patent_number": patent_number,
-            "title": title,
-            "condition": "condition_a_lapsed_early"
-        }));
+    let mut enqueued = Vec::new();
+    for (p_num, title, event_type, condition, payload) in candidates {
+        let event = RawEvent::new("uspto_web_trigger", payload)
+            .with_metadata(serde_json::json!({
+                "workflow_id": "uspto_patents",
+                "event_type": event_type,
+                "patent_number": p_num,
+                "title": title,
+                "condition": condition
+            }));
 
-    let id = event.id.clone();
-    match state.tx.send(event).await {
-        Ok(_) => (
-            StatusCode::ACCEPTED,
-            Json(serde_json::json!({
-                "status": "triggered",
+        let id = event.id.clone();
+        if state.tx.send(event).await.is_ok() {
+            enqueued.push(serde_json::json!({
                 "id": id,
-                "patent_number": patent_number,
-                "title": title
-            })),
-        ),
-        Err(e) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({"error": e.to_string()})),
-        ),
+                "patent_number": p_num,
+                "title": title,
+                "event_type": event_type
+            }));
+        }
     }
-}
 
-fn rand_simple() -> u32 {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default();
-    (now.as_nanos() % 1_000_000_000) as u32
+    (
+        StatusCode::ACCEPTED,
+        Json(serde_json::json!({
+            "status": "triggered_batch",
+            "count": enqueued.len(),
+            "patents": enqueued
+        })),
+    )
 }

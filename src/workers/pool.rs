@@ -1,13 +1,13 @@
 use crate::config::HotReloadConfig;
 use crate::event::{ActionIntent, TaskRecord, Tier};
-use crate::queue::PersistentQueue;
+use crate::queue::{PersistentQueue, SystemOutputRecord};
 use crate::sink::FileSink;
 use crate::tools::ToolRegistry;
 use crate::workers::client::{ChatMessage, LlmClient};
 use crate::workers::escalation::EscalationManager;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::Semaphore;
+use tokio::sync::{broadcast, Semaphore};
 use tokio::time::sleep;
 use tracing::{error, info, warn};
 
@@ -18,6 +18,7 @@ pub struct Worker {
     pub hot_config: Arc<HotReloadConfig>,
     pub llm_client: LlmClient,
     pub tools: ToolRegistry,
+    pub ws_broadcast: Option<broadcast::Sender<String>>,
 }
 
 impl Worker {
@@ -34,7 +35,13 @@ impl Worker {
             hot_config,
             llm_client: LlmClient::new(),
             tools: ToolRegistry::new(),
+            ws_broadcast: None,
         }
+    }
+
+    pub fn with_broadcast(mut self, tx: broadcast::Sender<String>) -> Self {
+        self.ws_broadcast = Some(tx);
+        self
     }
 
     /// Processes a single task if available in the queue. Returns true if a task was processed.
@@ -71,10 +78,22 @@ impl Worker {
         };
 
         // 2. Build LLM chat messages
-        let system_prompt = format!(
-            "You are an expert AI assistant worker running on tier {} using model {}. Complete the following task accurately and concisely.",
-            self.tier, tier_config.model
-        );
+        let is_patent_task = task.event_source == "uspto_web_trigger"
+            || task.payload.contains("USPTO")
+            || task.payload.contains("Patent");
+
+        let system_prompt = if is_patent_task {
+            format!(
+                "You are an expert patent attorney and commercial IP strategist running on tier {} using model {}. Analyze this utility patent that has entered or is entering the public domain. Generate an exhaustive report with exact markdown sections: ## Core Innovation, ## Commercial Opportunity, and ## Key Claims Breakdown. Start with a 1-2 sentence executive summary at the very top.",
+                self.tier, tier_config.model
+            )
+        } else {
+            format!(
+                "You are an expert AI assistant worker running on tier {} using model {}. Complete the following task accurately and concisely.",
+                self.tier, tier_config.model
+            )
+        };
+
         let messages = vec![
             ChatMessage::system(system_prompt),
             ChatMessage::user(augmented_prompt),
@@ -93,6 +112,51 @@ impl Worker {
                 // Complete task in SQLite queue
                 if let Err(e) = self.queue.complete_task(&task.id, &completion_text, &tier_config.model) {
                     error!("Failed to mark task {} as completed in queue: {}", task.id, e);
+                }
+
+                // If this is a patent workflow task, save to system_outputs & push via WebSocket
+                if is_patent_task {
+                    let (patent_num, title, event_type) = Self::extract_patent_meta(&task);
+                    let output_id = format!("out-{}", patent_num.to_lowercase().replace(' ', ""));
+                    let lines: Vec<&str> = completion_text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+                    let summary = lines.first().copied().unwrap_or("Public domain utility patent analysis.");
+
+                    let google_url = format!("https://patents.google.com/patent/{}/en", patent_num);
+                    let artifacts = serde_json::json!({
+                        "google_patents": google_url,
+                        "uspto_url": "https://ppubs.uspto.gov/pubwebapp/static/pages/landing.html",
+                        "ipc_codes": ["H01M", "G06F", "B64C"]
+                    });
+
+                    let record = SystemOutputRecord {
+                        id: output_id.clone(),
+                        workflow_id: "uspto_patents".to_string(),
+                        event_type,
+                        title: title.clone(),
+                        summary: Some(summary.to_string()),
+                        status: "completed".to_string(),
+                        assigned_tier: self.tier.as_str().to_string(),
+                        payload: serde_json::json!({"patent_number": patent_num, "payload": task.payload}),
+                        artifacts,
+                        rich_content_markdown: Some(completion_text.clone()),
+                        created_at: chrono::Utc::now().to_rfc3339(),
+                    };
+
+                    if let Err(e) = self.queue.upsert_system_output(&record) {
+                        error!("Failed to upsert system output {}: {}", output_id, e);
+                    } else {
+                        info!("Saved patent synthesis to system_outputs: {}", output_id);
+                        if let Some(ref bcast) = self.ws_broadcast {
+                            let frame = serde_json::json!({
+                                "workflow_id": "uspto_patents",
+                                "action": "WORKER_COMPLETED",
+                                "id": output_id,
+                                "title": title,
+                                "assigned_tier": self.tier.as_str()
+                            });
+                            let _ = bcast.send(frame.to_string());
+                        }
+                    }
                 }
             }
             Err(llm_err) => {
@@ -182,5 +246,34 @@ impl Worker {
         }
 
         info!("Worker {} ({}) gracefully stopped", self.worker_id, self.tier);
+    }
+
+    /// Extracts patent number, title, and event type from a patent task record.
+    fn extract_patent_meta(task: &TaskRecord) -> (String, String, String) {
+        let patent_num = task
+            .payload
+            .split_whitespace()
+            .find(|w| {
+                let clean = w.trim_matches(|c: char| !c.is_alphanumeric());
+                clean.starts_with("US") && clean.len() >= 8 && clean[2..].chars().all(|c| c.is_ascii_digit())
+            })
+            .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_string())
+            .unwrap_or_else(|| format!("US{}", &task.id.replace('-', "")[..8]));
+
+        let title = if let Some(title_pos) = task.payload.find("Title: ") {
+            let rem = &task.payload[title_pos + 7..];
+            let end = rem.find('.').unwrap_or(rem.len().min(80));
+            rem[..end].trim().to_string()
+        } else {
+            format!("{} - Public Domain Utility Patent", patent_num)
+        };
+
+        let event_type = if task.payload.to_lowercase().contains("expiring") {
+            "patent.expiring_soon".to_string()
+        } else {
+            "patent.expired".to_string()
+        };
+
+        (patent_num, title, event_type)
     }
 }

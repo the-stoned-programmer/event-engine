@@ -95,7 +95,7 @@ async fn main() -> anyhow::Result<()> {
 
     match cli.command {
         Commands::Coordinator { config } => {
-            run_coordinator(&config, cancel_token).await?;
+            run_coordinator(&config, None, cancel_token).await?;
         }
         Commands::Worker {
             tier,
@@ -136,6 +136,7 @@ fn load_or_init_config(path: &Path) -> anyhow::Result<Arc<HotReloadConfig>> {
 
 async fn run_coordinator(
     config_path: &Path,
+    ws_broadcast: Option<tokio::sync::broadcast::Sender<String>>,
     cancel_token: CancellationToken,
 ) -> anyhow::Result<()> {
     let hot_config = load_or_init_config(config_path)?;
@@ -164,7 +165,10 @@ async fn run_coordinator(
     });
 
     // 2. Start HTTP Webhook & Web UI Listener
-    let http_listener = HttpWebhookListener::new(initial_config.http_port).with_queue(queue.clone());
+    let mut http_listener = HttpWebhookListener::new(initial_config.http_port).with_queue(queue.clone());
+    if let Some(bcast) = ws_broadcast {
+        http_listener.ws_broadcast = bcast;
+    }
     let tx_http = event_tx.clone();
     let cancel_http = cancel_token.clone();
     tokio::spawn(async move {
@@ -234,17 +238,22 @@ async fn run_all(config_path: &Path, cancel_token: CancellationToken) -> anyhow:
     let queue = PersistentQueue::open(&initial_config.db_path)?;
     let _ = queue.recover_stranded_tasks(initial_config.lease_timeout_secs)?;
 
+    // Shared WebSocket broadcast hub for all workers and Web UI
+    let (ws_tx, _) = tokio::sync::broadcast::channel(1024);
+
     // Spawn Coordinator in background
     let config_path_owned = config_path.to_path_buf();
     let cancel_coord = cancel_token.clone();
+    let ws_tx_coord = ws_tx.clone();
     tokio::spawn(async move {
-        let _ = run_coordinator(&config_path_owned, cancel_coord).await;
+        let _ = run_coordinator(&config_path_owned, Some(ws_tx_coord), cancel_coord).await;
     });
 
-    // Spawn workers for each tier
+    // Spawn workers for each tier with WebSocket broadcast attached
     for tier in [Tier::Tier1Local, Tier::Tier2Fast, Tier::Tier3Heavy] {
         let w_id = format!("local-worker-{}", tier);
-        let worker = Worker::new(w_id, tier, queue.clone(), hot_config.clone());
+        let worker = Worker::new(w_id, tier, queue.clone(), hot_config.clone())
+            .with_broadcast(ws_tx.clone());
         let cancel_w = cancel_token.clone();
         tokio::spawn(async move {
             worker.run_loop(cancel_w).await;
