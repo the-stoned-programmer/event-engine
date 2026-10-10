@@ -1,0 +1,43 @@
+# Event Engine Configuration
+# Changes to this file are automatically hot-swapped at runtime without restarting workers.
+
+[engine]
+db_path = "data/queue.db"
+default_output_dir = "outputs"
+inbox_dir = "inbox"
+http_port = 8080
+socket_path = "/tmp/event-engine.sock"
+lease_timeout_secs = 120
+
+[classifier]
+ollaya_url = "http://localhost:11435"
+model = "laya:en"
+fallback_tier = "tier1_local"
+timeout_ms = 3000
+
+# Tier 1: Local Ollama for simple / formatting / low-latency tasks
+[tiers.tier1_local]
+provider_url = "http://localhost:11434/v1"
+model = "qwen2.5-coder:latest"
+api_key = "ollama"
+concurrency = 2
+can_escalate = true
+timeout_secs = 60
+
+# Tier 2: Weakest / Fast Frontier model for moderate or time-sensitive tasks
+[tiers.tier2_fast]
+provider_url = "https://api.openai.com/v1"
+model = "gpt-4o-mini"
+api_key_env = "OPENAI_API_KEY"
+concurrency = 5
+can_escalate = true
+timeout_secs = 60
+
+# Tier 3: Top-tier Frontier model for heavy documents, complex reasoning, or vision
+[tiers.tier3_heavy]
+provider_url = "https://api.openai.com/v1"
+model = "gpt-4o"
+api_key_env = "OPENAI_API_KEY"
+concurrency = 5
+can_escalate = false
+timeout_secs = 120
