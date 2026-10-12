@@ -93,17 +93,33 @@ impl Worker {
 
         let system_prompt = if is_sam_task {
             format!(
-                "You are an expert federal government contracting strategist and proposal director running on tier {} using model {}. Analyze this SAM.gov federal procurement opportunity. Generate an exhaustive capture report with exact markdown sections: ## Scope & Objectives, ## Key Requirements & Eligibility, and ## Action Plan. Start with a 1-2 sentence executive summary at the very top.",
+                "You are an expert federal government contracting strategist and proposal director running on tier {} using model {}. Analyze this SAM.gov federal procurement opportunity.\n\n\
+                FORMAT YOUR RESPONSE EXACTLY AS FOLLOWS:\n\
+                Line 1: # HEADLINE: [A punchy, 8-12 word Wall Street Journal / Financial Times style news headline summarizing the opportunity]\n\
+                Line 2: [A 1-2 sentence executive summary explaining what is being procured and why it matters]\n\n\
+                Followed by exact markdown sections:\n\
+                ## Scope & Objectives\n\
+                ## Key Requirements & Eligibility\n\
+                ## Action Plan",
                 self.tier, tier_config.model
             )
         } else if is_patent_task {
             format!(
-                "You are an expert patent attorney and commercial IP strategist running on tier {} using model {}. Analyze this utility patent that has entered or is entering the public domain. Generate an exhaustive report with exact markdown sections: ## Core Innovation, ## Commercial Opportunity, and ## Key Claims Breakdown. Start with a 1-2 sentence executive summary at the very top.",
+                "You are an expert patent attorney and commercial IP strategist running on tier {} using model {}. Analyze this utility patent that has entered or is entering the public domain.\n\n\
+                FORMAT YOUR RESPONSE EXACTLY AS FOLLOWS:\n\
+                Line 1: # HEADLINE: [A punchy, 8-12 word MIT Tech Review style news headline summarizing the breakthrough and commercial freedom to operate]\n\
+                Line 2: [A 1-2 sentence executive summary explaining the innovation and immediate commercial potential]\n\n\
+                Followed by exact markdown sections:\n\
+                ## Core Innovation\n\
+                ## Commercial Opportunity\n\
+                ## Key Claims Breakdown",
                 self.tier, tier_config.model
             )
         } else {
             format!(
-                "You are an expert AI assistant worker running on tier {} using model {}. Complete the following task accurately and concisely.",
+                "You are an expert AI assistant worker running on tier {} using model {}.\n\
+                Begin with '# HEADLINE: [Concise 6-10 word headline]'\n\
+                followed by your response.",
                 self.tier, tier_config.model
             )
         };
@@ -144,22 +160,17 @@ impl Worker {
 
                 // If this is a SAM.gov contract workflow task
                 if is_sam_task {
-                    let (sol_num, title, event_type) = Self::extract_sam_meta(&task);
+                    let (sol_num, fallback_title, event_type) = Self::extract_sam_meta(&task);
+                    let (headline, summary) =
+                        Self::parse_headline_and_summary(&completion_text, &fallback_title);
+
                     let output_id =
                         format!("out-{}", sol_num.to_lowercase().replace(['/', ' '], "-"));
-                    let lines: Vec<&str> = completion_text
-                        .lines()
-                        .map(str::trim)
-                        .filter(|l| !l.is_empty())
-                        .collect();
-                    let summary = lines
-                        .first()
-                        .copied()
-                        .unwrap_or("Federal procurement solicitation analysis.");
 
                     let sam_url = format!("https://sam.gov/opp/{}/view", sol_num);
                     let artifacts = serde_json::json!({
                         "sam_gov_url": sam_url,
+                        "raw_title": fallback_title,
                         "attachments": [
                             {"title": "Solicitation Statement of Work.pdf", "url": format!("https://sam.gov/files/{}_sow.pdf", sol_num)},
                             {"title": "Section L & M Evaluation Criteria.docx", "url": format!("https://sam.gov/files/{}_eval.docx", sol_num)}
@@ -173,8 +184,8 @@ impl Worker {
                         id: output_id.clone(),
                         workflow_id: "sam_gov_contracts".to_string(),
                         event_type,
-                        title: title.clone(),
-                        summary: Some(summary.to_string()),
+                        title: headline.clone(),
+                        summary: Some(summary),
                         status: "completed".to_string(),
                         assigned_tier: self.tier.as_str().to_string(),
                         payload: serde_json::json!({"solicitation_number": sol_num, "payload": task.payload}),
@@ -195,7 +206,7 @@ impl Worker {
                                 "workflow_id": "sam_gov_contracts",
                                 "action": "WORKER_COMPLETED",
                                 "id": output_id,
-                                "title": title,
+                                "title": headline,
                                 "assigned_tier": self.tier.as_str()
                             });
                             let _ = bcast.send(frame.to_string());
@@ -204,21 +215,15 @@ impl Worker {
                 }
                 // If this is a patent workflow task, save to system_outputs & push via WebSocket
                 else if is_patent_task {
-                    let (patent_num, title, event_type) = Self::extract_patent_meta(&task);
-                    let output_id = format!("out-{}", patent_num.to_lowercase().replace(' ', ""));
-                    let lines: Vec<&str> = completion_text
-                        .lines()
-                        .map(str::trim)
-                        .filter(|l| !l.is_empty())
-                        .collect();
-                    let summary = lines
-                        .first()
-                        .copied()
-                        .unwrap_or("Public domain utility patent analysis.");
+                    let (patent_num, fallback_title, event_type) = Self::extract_patent_meta(&task);
+                    let (headline, summary) =
+                        Self::parse_headline_and_summary(&completion_text, &fallback_title);
 
+                    let output_id = format!("out-{}", patent_num.to_lowercase().replace(' ', ""));
                     let google_url = format!("https://patents.google.com/patent/{}/en", patent_num);
                     let artifacts = serde_json::json!({
                         "google_patents": google_url,
+                        "raw_title": fallback_title,
                         "uspto_url": "https://ppubs.uspto.gov/pubwebapp/static/pages/landing.html",
                         "ipc_codes": ["H01M", "G06F", "B64C"]
                     });
@@ -227,8 +232,8 @@ impl Worker {
                         id: output_id.clone(),
                         workflow_id: "uspto_patents".to_string(),
                         event_type,
-                        title: title.clone(),
-                        summary: Some(summary.to_string()),
+                        title: headline.clone(),
+                        summary: Some(summary),
                         status: "completed".to_string(),
                         assigned_tier: self.tier.as_str().to_string(),
                         payload: serde_json::json!({"patent_number": patent_num, "payload": task.payload}),
@@ -246,7 +251,7 @@ impl Worker {
                                 "workflow_id": "uspto_patents",
                                 "action": "WORKER_COMPLETED",
                                 "id": output_id,
-                                "title": title,
+                                "title": headline,
                                 "assigned_tier": self.tier.as_str()
                             });
                             let _ = bcast.send(frame.to_string());
@@ -352,6 +357,54 @@ impl Worker {
             "Worker {} ({}) gracefully stopped",
             self.worker_id, self.tier
         );
+    }
+
+    /// Parses a headline and executive summary from model completion text.
+    /// Supports "# HEADLINE: ...", "HEADLINE: ...", or uses fallback.
+    fn parse_headline_and_summary(completion: &str, fallback_title: &str) -> (String, String) {
+        let lines: Vec<&str> = completion
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .collect();
+
+        let mut headline = fallback_title.to_string();
+        let mut summary = String::new();
+
+        for (i, line) in lines.iter().enumerate() {
+            let upper = line.to_uppercase();
+            if upper.starts_with("# HEADLINE:") || upper.starts_with("HEADLINE:") {
+                let clean = line
+                    .trim_start_matches('#')
+                    .trim()
+                    .trim_start_matches("HEADLINE:")
+                    .trim_start_matches("Headline:")
+                    .trim_start_matches("headline:")
+                    .trim();
+                if !clean.is_empty() {
+                    headline = clean.to_string();
+                }
+
+                // Look for next line as summary
+                if let Some(next_line) = lines.get(i + 1) {
+                    if !next_line.starts_with('#') {
+                        summary = next_line.to_string();
+                    }
+                }
+                break;
+            }
+        }
+
+        if summary.is_empty() {
+            summary = lines
+                .iter()
+                .find(|l| !l.starts_with('#'))
+                .copied()
+                .unwrap_or("Strategic analysis and intelligence report.")
+                .to_string();
+        }
+
+        (headline, summary)
     }
 
     /// Extracts patent number, title, and event type from a patent task record.
