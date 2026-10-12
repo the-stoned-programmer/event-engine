@@ -1,9 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Universal Intelligence Explorer | Event Engine</title>
+  <title>The Morning Wire | Personalized Global Intelligence</title>
+  
+  <!-- Fonts: Playfair Display (Headlines) & Newsreader / Inter (Body & Data) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script>
@@ -11,452 +17,734 @@
       darkMode: 'class',
       theme: {
         extend: {
+          fontFamily: {
+            masthead: ['"Cinzel"', 'serif'],
+            headline: ['"Newsreader"', 'Georgia', 'serif'],
+            sans: ['"Plus Jakarta Sans"', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
           colors: {
-            brand: { 50: '#f0fdf4', 500: '#10b981', 600: '#059669', 700: '#047857' },
-            slate: { 850: '#151e2e', 900: '#0f172a', 950: '#080d1a' }
+            paper: {
+              50: '#fbfbf9',
+              100: '#f5f4ef',
+              200: '#eceae2',
+              300: '#dedad0',
+              border: '#e4e2d8',
+            },
+            ink: {
+              950: '#0f1115',
+              900: '#181b20',
+              800: '#2b2f38',
+              600: '#4e5564',
+              400: '#848d9f',
+            },
+            accent: {
+              red: '#ba1a1a',     // The Economist classic red
+              crimson: '#901212',
+              navy: '#123048',
+              emerald: '#116348',
+              gold: '#b07914',
+            }
           }
         }
       }
     }
   </script>
   <style>
-    @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
-    .pulse-live { animation: pulse-dot 2s infinite ease-in-out; }
-    .card-enter { animation: fadeIn 0.25s ease-out; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    /* Newspaper double and hairline borders */
+    .border-double-bottom {
+      border-bottom: 3px double currentColor;
+    }
+    .border-double-top {
+      border-top: 3px double currentColor;
+    }
+    .kicker {
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      font-weight: 700;
+      font-size: 0.6875rem;
+    }
+    .news-wire-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .news-wire-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 100, 100, 0.2);
+      border-radius: 2px;
+    }
+    /* Editorial Drop Cap */
+    .editorial-prose p:first-of-type::first-letter {
+      float: left;
+      font-family: "Newsreader", serif;
+      font-size: 3.5rem;
+      line-height: 2.8rem;
+      padding-top: 4px;
+      padding-right: 8px;
+      padding-bottom: 2px;
+      font-weight: 700;
+      color: currentColor;
+    }
+    @keyframes pulse-subtle {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.9); }
+    }
+    .pulse-live { animation: pulse-subtle 2s infinite ease-in-out; }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased flex flex-col selection:bg-blue-500 selection:text-white">
+<body class="bg-paper-50 dark:bg-ink-950 text-ink-900 dark:text-paper-100 min-h-screen font-sans antialiased flex flex-col transition-colors duration-200 selection:bg-accent-red selection:text-white">
 
-  <!-- Top Navigation Header -->
-  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center space-x-3">
-        <div class="h-9 w-9 rounded-lg bg-gradient-to-tr from-blue-600 via-indigo-500 to-emerald-400 flex items-center justify-center shadow-lg shadow-blue-500/20 font-bold text-white text-lg">
-          🌐
-        </div>
-        <div>
-          <span class="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">Universal Explorer</span>
-          <span class="ml-2 text-xs font-mono uppercase bg-blue-950 text-blue-400 border border-blue-800/80 px-2 py-0.5 rounded-full">Multi-Workflow Hub</span>
-        </div>
+  <!-- TOP RUNNING WIRE BAR -->
+  <div class="border-b border-paper-300 dark:border-ink-800 bg-paper-100/70 dark:bg-ink-900/80 text-xs py-1.5 px-4 sm:px-8">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Live Wire Ticker -->
+      <div class="flex items-center space-x-2 text-[11px] overflow-hidden whitespace-nowrap">
+        <span class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-accent-red">
+          <span class="h-1.5 w-1.5 rounded-full bg-accent-red pulse-live"></span>
+          Live Wire
+        </span>
+        <span class="text-paper-300 dark:text-ink-600">|</span>
+        <span id="ticker-text" class="text-ink-600 dark:text-paper-300 font-mono text-[11px] truncate">
+          Monitoring public intelligence streams & government registries...
+        </span>
       </div>
 
-      <div class="flex items-center space-x-3">
-        <!-- Live WebSocket Pill -->
-        <div id="ws-badge" class="flex items-center space-x-2 text-xs font-mono px-3 py-1.5 rounded-full border border-slate-800 bg-slate-900 text-slate-400">
-          <span id="ws-dot" class="h-2 w-2 rounded-full bg-amber-400 pulse-live"></span>
-          <span id="ws-text">Connecting...</span>
+      <!-- Quick Controls: Scan Triggers & Theme Toggle -->
+      <div class="flex items-center space-x-4 text-xs">
+        <div class="flex items-center space-x-2">
+          <button onclick="triggerScan('sam')" id="btn-scan-sam" class="hover:text-accent-red dark:hover:text-white transition flex items-center space-x-1 font-semibold text-[11px]">
+            <span>⚡ Scan SAM.gov</span>
+          </button>
+          <span class="text-paper-300 dark:text-ink-700">•</span>
+          <button onclick="triggerScan('uspto')" id="btn-scan-uspto" class="hover:text-accent-red dark:hover:text-white transition flex items-center space-x-1 font-semibold text-[11px]">
+            <span>⚖️ Scan USPTO</span>
+          </button>
         </div>
 
-        <!-- Scan Trigger Buttons -->
-        <button id="trigger-sam-btn" onclick="triggerScan('sam')" class="flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3 py-2 rounded-lg transition shadow-md shadow-blue-600/20 active:scale-95">
-          <span>🏛️</span>
-          <span>Scan SAM.gov</span>
+        <span class="text-paper-300 dark:text-ink-700">|</span>
+
+        <!-- Theme Toggle -->
+        <button onclick="toggleTheme()" class="text-ink-600 dark:text-paper-300 hover:text-ink-950 dark:hover:text-white transition text-xs flex items-center gap-1">
+          <span id="theme-icon">🌙</span>
+          <span id="theme-text" class="text-[11px] font-medium">Night Edition</span>
         </button>
-
-        <button id="trigger-uspto-btn" onclick="triggerScan('uspto')" class="flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-2 rounded-lg transition shadow-md shadow-emerald-600/20 active:scale-95">
-          <span>⚖️</span>
-          <span>Scan USPTO</span>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- Main Container -->
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full space-y-6">
-
-    <!-- KPI Row -->
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
-        <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
-          <span>Total Opportunities</span>
-          <span class="text-blue-400 text-base">📑</span>
-        </div>
-        <div class="mt-2 flex items-baseline space-x-2">
-          <span id="kpi-total" class="text-3xl font-extrabold text-white">0</span>
-          <span class="text-xs text-blue-400 font-medium">All Feeds</span>
-        </div>
-        <div class="mt-1 text-xs text-slate-400">Active synthesized reports</div>
-      </div>
-
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
-        <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
-          <span>SAM.gov Contracts</span>
-          <span class="text-blue-400 text-base">🏛️</span>
-        </div>
-        <div class="mt-2 flex items-baseline space-x-2">
-          <span id="kpi-sam" class="text-3xl font-extrabold text-blue-400">0</span>
-          <span class="text-xs text-blue-300 font-medium">Federal RFPs</span>
-        </div>
-        <div class="mt-1 text-xs text-slate-400">Tech & engineering solicitations</div>
-      </div>
-
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
-        <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
-          <span>USPTO Patents</span>
-          <span class="text-emerald-400 text-base">⚖️</span>
-        </div>
-        <div class="mt-2 flex items-baseline space-x-2">
-          <span id="kpi-uspto" class="text-3xl font-extrabold text-emerald-400">0</span>
-          <span class="text-xs text-emerald-300 font-medium">Public Domain</span>
-        </div>
-        <div class="mt-1 text-xs text-slate-400">Lapsed fee & expiring IP</div>
-      </div>
-
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
-        <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
-          <span>Tier 1 High Priority</span>
-          <span class="text-amber-400 text-base">💎</span>
-        </div>
-        <div class="mt-2 flex items-baseline space-x-2">
-          <span id="kpi-tier1" class="text-3xl font-extrabold text-amber-300">0</span>
-          <span class="text-xs text-amber-400 font-medium">High Match</span>
-        </div>
-        <div class="mt-1 text-xs text-slate-400">High budget / high commercial value</div>
-      </div>
-    </section>
-
-    <!-- Universal Explorer Toolbar -->
-    <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-slate-900/70 p-3 rounded-xl border border-slate-800">
-      <!-- Workflow Tabs -->
-      <div class="flex items-center space-x-1.5 overflow-x-auto text-xs pb-1 md:pb-0 font-medium">
-        <button onclick="setWorkflow('all')" class="wf-btn px-3 py-1.5 rounded-lg transition bg-slate-800 text-white font-semibold" data-wf="all">
-          All Workflows
-        </button>
-        <button onclick="setWorkflow('sam_gov_contracts')" class="wf-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white flex items-center space-x-1" data-wf="sam_gov_contracts">
-          <span>🏛️ SAM.gov Contracts</span>
-          <span id="tab-count-sam" class="ml-1 px-1.5 py-0.2 rounded text-[10px] bg-slate-800">0</span>
-        </button>
-        <button onclick="setWorkflow('uspto_patents')" class="wf-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white flex items-center space-x-1" data-wf="uspto_patents">
-          <span>⚖️ USPTO Patents</span>
-          <span id="tab-count-uspto" class="ml-1 px-1.5 py-0.2 rounded text-[10px] bg-slate-800">0</span>
-        </button>
-
-        <span class="border-r border-slate-800 h-5 mx-1"></span>
-
-        <!-- Tier 1 Quick Toggle -->
-        <button id="tier1-toggle-btn" onclick="toggleTier1()" class="px-3 py-1.5 rounded-lg border border-slate-800 text-slate-400 hover:text-white transition flex items-center space-x-1">
-          <span>💎 Tier 1 Only</span>
-        </button>
-      </div>
-
-      <!-- Universal Search Input -->
-      <div class="relative md:w-80">
-        <input type="text" id="search-input" oninput="renderOutputs()" placeholder="Search title, NAICS, agency, claims..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500">
-      </div>
-    </div>
-
-    <!-- Universal Opportunities Grid -->
-    <section id="outputs-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-      <!-- Loading state -->
-      <div class="col-span-full py-16 text-center text-slate-500 font-mono text-xs">
-        Loading intelligence feed...
-      </div>
-    </section>
-  </main>
-
-  <!-- Detail Drawer / Modal -->
-  <div id="modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden card-enter">
-      <!-- Modal Header -->
-      <div class="p-6 border-b border-slate-800 flex items-start justify-between bg-slate-950/60">
-        <div class="space-y-2 pr-4">
-          <div class="flex flex-wrap items-center gap-2">
-            <span id="modal-workflow" class="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold"></span>
-            <span id="modal-tier" class="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold"></span>
-            <span id="modal-type" class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-400"></span>
-          </div>
-          <h2 id="modal-title" class="text-xl font-bold text-white leading-snug"></h2>
-        </div>
-        <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl p-1.5 rounded-lg hover:bg-slate-800 transition">✕</button>
-      </div>
-
-      <!-- Action Bar -->
-      <div id="modal-actions" class="px-6 py-3 border-b border-slate-800 bg-slate-900/90 flex flex-wrap items-center gap-2 text-xs font-mono"></div>
-
-      <!-- Modal Body (Synthesis Markdown) -->
-      <div class="p-6 overflow-y-auto space-y-6 text-sm text-slate-300 leading-relaxed">
-        <div id="modal-summary-box" class="bg-slate-950 border border-slate-800 p-4 rounded-xl text-slate-300 italic text-xs border-l-4"></div>
-        <div id="modal-markdown" class="prose prose-invert prose-blue max-w-none text-xs leading-relaxed space-y-3"></div>
-      </div>
-
-      <!-- Modal Footer -->
-      <div class="p-4 border-t border-slate-800 bg-slate-950 flex justify-between items-center text-xs text-slate-500 font-mono">
-        <span id="modal-id"></span>
-        <button onclick="closeModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-1.5 rounded-lg transition font-medium">Close</button>
       </div>
     </div>
   </div>
 
-  <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+  <!-- THE MASTHEAD -->
+  <header class="border-b border-paper-300 dark:border-ink-800 pt-6 pb-4 px-4 sm:px-8 text-center bg-paper-50 dark:bg-ink-950">
+    <div class="max-w-7xl mx-auto">
+      
+      <!-- Date & Issue Metadata Bar -->
+      <div class="flex justify-between items-center text-[11px] uppercase tracking-wider font-mono text-ink-600 dark:text-paper-300 border-b border-paper-200 dark:border-ink-800 pb-2 mb-4">
+        <div>
+          <span id="current-dateline">Monday, October 12, 2026</span>
+          <span class="mx-2">•</span>
+          <span>Personal Dispatch No. 042</span>
+        </div>
+        <div class="hidden sm:flex items-center space-x-3">
+          <span class="inline-flex items-center gap-1.5">
+            <span id="ws-dot" class="h-1.5 w-1.5 rounded-full bg-amber-500 pulse-live"></span>
+            <span id="ws-status" class="font-mono text-[10px]">RADAR ACTIVE</span>
+          </span>
+          <span>•</span>
+          <span class="font-semibold text-accent-red">EDITION: PRIVATE INTELLIGENCE</span>
+        </div>
+      </div>
 
-  <!-- Client-side Logic -->
+      <!-- Main Newspaper Title -->
+      <div class="relative py-2">
+        <h1 class="font-masthead text-4xl sm:text-6xl md:text-7xl font-bold tracking-tight text-ink-950 dark:text-paper-50 uppercase drop-shadow-sm">
+          The Morning Wire
+        </h1>
+        <p class="font-headline italic text-sm sm:text-base text-ink-600 dark:text-paper-300 mt-1 max-w-xl mx-auto">
+          "A filtered synthesis of the world's opportunities, inventions, and critical signals."
+        </p>
+      </div>
+
+      <!-- Editorial Section Navigation Bar -->
+      <nav class="mt-4 border-t border-b border-ink-900 dark:border-paper-100 py-2 border-double">
+        <ul class="flex flex-wrap items-center justify-center gap-2 sm:gap-6 text-xs sm:text-sm font-semibold tracking-wider uppercase">
+          <li>
+            <button onclick="setDesk('front')" id="desk-front" class="desk-btn text-accent-red font-bold transition px-2 py-1">
+              Front Page <span id="count-all" class="text-[11px] font-mono ml-1 text-ink-400 font-normal">(0)</span>
+            </button>
+          </li>
+          <li class="text-paper-300 dark:text-ink-700 hidden sm:inline">/</li>
+          <li>
+            <button onclick="setDesk('sam_gov_contracts')" id="desk-sam_gov_contracts" class="desk-btn text-ink-600 dark:text-paper-300 hover:text-ink-950 dark:hover:text-white transition px-2 py-1">
+              Federal Procurement <span id="count-sam" class="text-[11px] font-mono ml-1 text-ink-400 font-normal">(0)</span>
+            </button>
+          </li>
+          <li class="text-paper-300 dark:text-ink-700 hidden sm:inline">/</li>
+          <li>
+            <button onclick="setDesk('uspto_patents')" id="desk-uspto_patents" class="desk-btn text-ink-600 dark:text-paper-300 hover:text-ink-950 dark:hover:text-white transition px-2 py-1">
+              Patents & Public Domain <span id="count-uspto" class="text-[11px] font-mono ml-1 text-ink-400 font-normal">(0)</span>
+            </button>
+          </li>
+          <li class="text-paper-300 dark:text-ink-700 hidden sm:inline">/</li>
+          <li>
+            <button onclick="setDesk('polymarket')" id="desk-polymarket" class="desk-btn text-ink-400 dark:text-ink-500 hover:text-ink-950 dark:hover:text-white transition px-2 py-1 cursor-pointer">
+              Prediction Markets <span class="text-[9px] bg-paper-200 dark:bg-ink-800 text-ink-600 dark:text-paper-300 px-1 py-0.5 rounded ml-1 font-mono uppercase">Soon</span>
+            </button>
+          </li>
+          <li class="text-paper-300 dark:text-ink-700 hidden sm:inline">/</li>
+          <li>
+            <button onclick="setDesk('culture_news')" id="desk-culture_news" class="desk-btn text-ink-400 dark:text-ink-500 hover:text-ink-950 dark:hover:text-white transition px-2 py-1 cursor-pointer">
+              Culture & News <span class="text-[9px] bg-paper-200 dark:bg-ink-800 text-ink-600 dark:text-paper-300 px-1 py-0.5 rounded ml-1 font-mono uppercase">Soon</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+    </div>
+  </header>
+
+  <!-- MAIN EDITORIAL CONTENT -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-8 py-8 flex-1 w-full space-y-8">
+
+    <!-- SEARCH & FILTER SUB-BAR -->
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pb-4 border-b border-paper-300 dark:border-ink-800 text-xs">
+      <div class="flex items-center space-x-3 w-full sm:w-auto">
+        <span class="font-mono text-ink-600 dark:text-paper-300 uppercase font-semibold">Filter:</span>
+        <button onclick="togglePriorityOnly()" id="btn-priority" class="px-2.5 py-1 border border-paper-300 dark:border-ink-700 rounded-sm hover:border-ink-900 dark:hover:border-paper-100 transition font-medium flex items-center gap-1.5">
+          <span>★</span>
+          <span>Lead Priority Only</span>
+        </button>
+      </div>
+
+      <div class="relative w-full sm:w-80">
+        <input 
+          type="text" 
+          id="search-input" 
+          oninput="renderView()" 
+          placeholder="Search dispatches, agencies, patents..." 
+          class="w-full bg-paper-100 dark:bg-ink-900 border border-paper-300 dark:border-ink-700 rounded-sm px-3 py-1.5 text-xs text-ink-900 dark:text-paper-100 focus:outline-none focus:border-ink-900 dark:focus:border-paper-100 font-sans"
+        />
+        <span class="absolute right-3 top-2 text-ink-400 text-xs">🔍</span>
+      </div>
+    </div>
+
+    <!-- FRONT PAGE LAYOUT: LEAD ARTICLE + THE WIRE SIDEBAR -->
+    <section id="frontpage-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      
+      <!-- LEFT 8 COLS: LEAD FEATURE & SECTION BRIEFINGS -->
+      <div class="lg:col-span-8 space-y-8">
+        
+        <!-- THE LEAD STORY BLOCK -->
+        <article id="lead-story-container" class="space-y-4">
+          <!-- Populated by JS -->
+        </article>
+
+        <!-- HORIZONTAL DIVIDER -->
+        <div class="border-t border-paper-300 dark:border-ink-800"></div>
+
+        <!-- SECONDARY EDITORIAL TWO-COLUMN GRID -->
+        <div class="space-y-4">
+          <div class="flex items-center justify-between border-b border-paper-200 dark:border-ink-800 pb-1">
+            <span class="kicker text-ink-600 dark:text-paper-300">Desk Highlights</span>
+            <span class="text-xs font-mono text-ink-400">Deep Triage</span>
+          </div>
+
+          <div id="secondary-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+      </div>
+
+      <!-- RIGHT 4 COLS: "THE WIRE" (CHRONOLOGICAL TICKER / LATEST BRIEFS) -->
+      <aside class="lg:col-span-4 lg:border-l lg:border-paper-300 dark:lg:border-ink-800 lg:pl-8 space-y-6">
+        <div class="flex items-center justify-between border-b-2 border-ink-950 dark:border-paper-100 pb-2">
+          <div class="flex items-center space-x-2">
+            <span class="font-headline font-bold text-lg text-ink-950 dark:text-paper-100 tracking-tight">The Wire</span>
+            <span id="wire-count" class="bg-accent-red text-white text-[10px] font-mono px-1.5 py-0.2 rounded font-bold">0</span>
+          </div>
+          <span class="text-[11px] font-mono text-ink-400">CHRONOLOGICAL</span>
+        </div>
+
+        <p class="text-xs text-ink-600 dark:text-paper-300 font-headline italic">
+          Continuous incoming radar dispatches across government solicitations, patents, and web signals.
+        </p>
+
+        <!-- Chronological Wire Stream -->
+        <div id="wire-stream" class="space-y-4 news-wire-scroll max-h-[800px] overflow-y-auto pr-1">
+          <!-- Populated by JS -->
+        </div>
+      </aside>
+
+    </section>
+
+    <!-- SECTION DRILL-DOWN CONTAINER (When viewing a specific desk) -->
+    <section id="section-drilldown" class="hidden space-y-6">
+      <div class="border-b border-ink-950 dark:border-paper-100 pb-3 flex items-baseline justify-between">
+        <div>
+          <span class="kicker text-accent-red" id="drilldown-kicker">Section</span>
+          <h2 class="font-headline text-3xl font-bold tracking-tight text-ink-950 dark:text-paper-100 mt-0.5" id="drilldown-title">
+            Federal Procurement Desk
+          </h2>
+        </div>
+        <button onclick="setDesk('front')" class="text-xs font-mono underline hover:text-accent-red">← Back to Front Page</button>
+      </div>
+
+      <div id="drilldown-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- EDITORIAL FOOTER -->
+  <footer class="border-t border-paper-300 dark:border-ink-800 bg-paper-100/50 dark:bg-ink-900/50 py-8 px-4 sm:px-8 mt-12 text-center text-xs text-ink-600 dark:text-paper-300">
+    <div class="max-w-7xl mx-auto space-y-2">
+      <div class="font-masthead font-bold text-sm tracking-widest uppercase text-ink-900 dark:text-paper-100">
+        The Morning Wire
+      </div>
+      <p class="font-headline italic text-xs">
+        Event-driven personal intelligence engine • Powered by Local Ollama & Frontier Models
+      </p>
+      <div class="text-[11px] font-mono text-ink-400 pt-2">
+        Database: SQLite WAL • Hot-swappable AI Routing • Real-time WebSocket Ingestion
+      </div>
+    </div>
+  </footer>
+
+  <!-- FULL ARTICLE READING DRAWER / MODAL -->
+  <div id="reading-modal" class="fixed inset-0 z-50 hidden bg-ink-950/70 backdrop-blur-sm overflow-y-auto p-4 sm:p-6 md:p-10 flex justify-center items-start">
+    <div class="bg-paper-50 dark:bg-ink-900 border border-paper-300 dark:border-ink-700 w-full max-w-4xl rounded shadow-2xl p-6 sm:p-10 my-auto space-y-6 text-ink-900 dark:text-paper-100 transition-all">
+      
+      <!-- Top Action Bar -->
+      <div class="flex items-center justify-between border-b border-paper-200 dark:border-ink-800 pb-3 text-xs">
+        <div class="flex items-center space-x-2">
+          <span id="modal-kicker" class="kicker text-accent-red">DEFENSE & PROCUREMENT</span>
+          <span class="text-paper-300 dark:text-ink-700">•</span>
+          <span id="modal-date" class="font-mono text-ink-400 text-[11px]">Today</span>
+          <span class="text-paper-300 dark:text-ink-700">•</span>
+          <span id="modal-tier" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-paper-200 dark:bg-ink-800 text-ink-700 dark:text-paper-200 font-bold">TIER 1</span>
+        </div>
+        <button onclick="closeModal()" class="text-ink-400 hover:text-ink-950 dark:hover:text-white font-mono text-base px-2">✕ Close</button>
+      </div>
+
+      <!-- Article Headline -->
+      <div class="space-y-3">
+        <h2 id="modal-title" class="font-headline text-2xl sm:text-4xl font-bold leading-tight tracking-tight text-ink-950 dark:text-paper-50">
+          Headline goes here
+        </h2>
+        <div id="modal-deck" class="font-headline text-base sm:text-lg italic text-ink-600 dark:text-paper-300 border-l-2 border-accent-red pl-4 py-1">
+          Executive deck summary goes here.
+        </div>
+      </div>
+
+      <!-- Quick Strategic Artifacts / External Links -->
+      <div id="modal-artifacts" class="flex flex-wrap gap-2 text-xs font-mono pt-1">
+        <!-- Injected dynamically -->
+      </div>
+
+      <!-- Rich Markdown Report Content -->
+      <div id="modal-body" class="editorial-prose prose prose-sm max-w-none dark:prose-invert font-sans leading-relaxed border-t border-paper-200 dark:border-ink-800 pt-6 space-y-4">
+        <!-- Markdown injected here -->
+      </div>
+
+      <!-- Modal Bottom Actions -->
+      <div class="border-t border-paper-200 dark:border-ink-800 pt-4 flex justify-between items-center text-xs">
+        <span id="modal-record-id" class="font-mono text-ink-400 text-[10px]">ID: ...</span>
+        <button onclick="closeModal()" class="px-4 py-1.5 bg-ink-900 hover:bg-ink-800 text-white dark:bg-paper-100 dark:hover:bg-white dark:text-ink-950 font-semibold rounded-sm transition">
+          Done Reading
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- SCRIPT LOGIC -->
   <script>
     let allOutputs = [];
-    let currentWorkflow = 'all';
-    let filterTier1Only = false;
-    let socket = null;
+    let currentDesk = 'front';
+    let filterPriorityOnly = false;
+    let seenIds = new Set(JSON.parse(localStorage.getItem('morningwire_seen_ids') || '[]'));
 
-    // Fetch initial list
-    async function loadOutputs() {
-      try {
-        const res = await fetch('/api/outputs?limit=150');
-        if (res.ok) {
-          allOutputs = await res.json();
-          updateKPIs();
-          renderOutputs();
-        }
-      } catch (err) {
-        console.error('Failed to load outputs:', err);
+    // Theme handling: default to light mode
+    function initTheme() {
+      const saved = localStorage.getItem('morningwire_theme');
+      if (saved === 'dark') {
+        document.documentElement.classList.add('dark');
+        document.getElementById('theme-icon').textContent = '☀️';
+        document.getElementById('theme-text').textContent = 'Morning Edition';
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.getElementById('theme-icon').textContent = '🌙';
+        document.getElementById('theme-text').textContent = 'Night Edition';
       }
     }
 
-    // Connect WebSocket
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('morningwire_theme', isDark ? 'dark' : 'light');
+      document.getElementById('theme-icon').textContent = isDark ? '☀️' : '🌙';
+      document.getElementById('theme-text').textContent = isDark ? 'Morning Edition' : 'Night Edition';
+    }
+
+    // Set Dateline
+    function updateDateline() {
+      const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      document.getElementById('current-dateline').textContent = new Date().toLocaleDateString('en-US', options);
+    }
+
+    // Load initial outputs from engine API
+    async function loadOutputs() {
+      try {
+        const resp = await fetch('/api/outputs?limit=100');
+        if (resp.ok) {
+          allOutputs = await resp.json();
+          updateCounts();
+          renderView();
+        }
+      } catch (e) {
+        console.error('Failed to fetch initial outputs', e);
+      }
+    }
+
+    // Connect Live WebSocket
     function connectWebSocket() {
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const wsUrl = `${proto}//${window.location.host}/ws`;
-
-      socket = new WebSocket(wsUrl);
+      const socket = new WebSocket(wsUrl);
 
       socket.onopen = () => {
-        document.getElementById('ws-dot').className = 'h-2 w-2 rounded-full bg-emerald-400 pulse-live';
-        document.getElementById('ws-text').textContent = 'Live Feed Connected';
+        document.getElementById('ws-dot').className = 'h-1.5 w-1.5 rounded-full bg-emerald-500 pulse-live';
+        document.getElementById('ws-status').textContent = 'RADAR LIVE';
       };
 
       socket.onmessage = (event) => {
         try {
           const frame = JSON.parse(event.data);
-          if (frame.action === 'WORKER_COMPLETED') {
-            const origin = frame.workflow_id === 'sam_gov_contracts' ? '🏛️ SAM.gov' : '⚖️ USPTO';
-            showToast(`${origin} Synthesis: ${frame.title}`);
+          if (frame.action === 'WORKER_COMPLETED' || frame.id) {
+            updateTicker(`New dispatch: ${frame.title}`);
             loadOutputs();
           }
         } catch (e) {
-          console.error('WS Frame error:', e);
+          console.debug('Raw WS frame', event.data);
         }
       };
 
       socket.onclose = () => {
-        document.getElementById('ws-dot').className = 'h-2 w-2 rounded-full bg-amber-400 pulse-live';
-        document.getElementById('ws-text').textContent = 'Reconnecting...';
+        document.getElementById('ws-dot').className = 'h-1.5 w-1.5 rounded-full bg-amber-500 pulse-live';
+        document.getElementById('ws-status').textContent = 'RECONNECTING';
         setTimeout(connectWebSocket, 3000);
       };
     }
 
-    function updateKPIs() {
+    function updateTicker(msg) {
+      const ticker = document.getElementById('ticker-text');
+      ticker.textContent = msg;
+    }
+
+    function updateCounts() {
       const samCount = allOutputs.filter(o => o.workflow_id === 'sam_gov_contracts').length;
       const usptoCount = allOutputs.filter(o => o.workflow_id === 'uspto_patents').length;
-      const tier1Count = allOutputs.filter(o => o.assigned_tier === 'tier_1').length;
 
-      document.getElementById('kpi-total').textContent = allOutputs.length;
-      document.getElementById('kpi-sam').textContent = samCount;
-      document.getElementById('kpi-uspto').textContent = usptoCount;
-      document.getElementById('kpi-tier1').textContent = tier1Count;
-
-      document.getElementById('tab-count-sam').textContent = samCount;
-      document.getElementById('tab-count-uspto').textContent = usptoCount;
+      document.getElementById('count-all').textContent = `(${allOutputs.length})`;
+      document.getElementById('count-sam').textContent = `(${samCount})`;
+      document.getElementById('count-uspto').textContent = `(${usptoCount})`;
+      document.getElementById('wire-count').textContent = allOutputs.length;
     }
 
-    function setWorkflow(wf) {
-      currentWorkflow = wf;
-      document.querySelectorAll('.wf-btn').forEach(btn => {
-        if (btn.dataset.wf === wf) {
-          btn.className = 'wf-btn px-3 py-1.5 rounded-lg transition bg-slate-800 text-white font-semibold';
-        } else {
-          btn.className = 'wf-btn px-3 py-1.5 rounded-lg transition text-slate-400 hover:text-white';
-        }
+    function setDesk(desk) {
+      currentDesk = desk;
+      document.querySelectorAll('.desk-btn').forEach(btn => {
+        btn.classList.remove('text-accent-red', 'font-bold');
+        btn.classList.add('text-ink-600', 'dark:text-paper-300');
       });
-      renderOutputs();
-    }
 
-    function toggleTier1() {
-      filterTier1Only = !filterTier1Only;
-      const btn = document.getElementById('tier1-toggle-btn');
-      if (filterTier1Only) {
-        btn.className = 'px-3 py-1.5 rounded-lg border bg-amber-500/20 text-amber-300 border-amber-500/50 font-semibold transition flex items-center space-x-1';
-      } else {
-        btn.className = 'px-3 py-1.5 rounded-lg border border-slate-800 text-slate-400 hover:text-white transition flex items-center space-x-1';
+      const activeBtn = document.getElementById(`desk-${desk}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('text-ink-600', 'dark:text-paper-300');
+        activeBtn.classList.add('text-accent-red', 'font-bold');
       }
-      renderOutputs();
+
+      renderView();
     }
 
-    function renderOutputs() {
-      const container = document.getElementById('outputs-container');
+    function togglePriorityOnly() {
+      filterPriorityOnly = !filterPriorityOnly;
+      const btn = document.getElementById('btn-priority');
+      if (filterPriorityOnly) {
+        btn.classList.add('bg-accent-red', 'text-white', 'border-accent-red');
+      } else {
+        btn.classList.remove('bg-accent-red', 'text-white', 'border-accent-red');
+      }
+      renderView();
+    }
+
+    function getFilteredOutputs() {
       const search = (document.getElementById('search-input').value || '').toLowerCase();
-
-      const filtered = allOutputs.filter(item => {
-        if (currentWorkflow !== 'all' && item.workflow_id !== currentWorkflow) return false;
-        if (filterTier1Only && item.assigned_tier !== 'tier_1') return false;
-
+      return allOutputs.filter(item => {
+        if (currentDesk !== 'front' && item.workflow_id !== currentDesk) {
+          return false;
+        }
+        if (filterPriorityOnly && item.assigned_tier !== 'tier_1') {
+          return false;
+        }
         if (search) {
           const matchTitle = (item.title || '').toLowerCase().includes(search);
-          const matchSummary = (item.summary || '').toLowerCase().includes(search);
-          const matchWf = (item.workflow_id || '').toLowerCase().includes(search);
-          return matchTitle || matchSummary || matchWf;
+          const matchSum = (item.summary || '').toLowerCase().includes(search);
+          const matchMd = (item.rich_content_markdown || '').toLowerCase().includes(search);
+          return matchTitle || matchSum || matchMd;
         }
         return true;
       });
+    }
 
-      if (filtered.length === 0) {
-        container.innerHTML = `
-          <div class="col-span-full py-16 text-center text-slate-500 font-mono text-xs bg-slate-900/40 rounded-xl border border-slate-800/80">
-            No opportunities found. Click "Scan SAM.gov" or "Scan USPTO" above to ingest opportunities live.
+    function renderView() {
+      const filtered = getFilteredOutputs();
+      const frontGrid = document.getElementById('frontpage-grid');
+      const drilldownSec = document.getElementById('section-drilldown');
+
+      if (currentDesk === 'front') {
+        frontGrid.classList.remove('hidden');
+        drilldownSec.classList.add('hidden');
+        renderFrontPage(filtered);
+      } else {
+        frontGrid.classList.add('hidden');
+        drilldownSec.classList.remove('hidden');
+        renderDrilldown(filtered);
+      }
+    }
+
+    function renderFrontPage(items) {
+      const leadContainer = document.getElementById('lead-story-container');
+      const secondaryGrid = document.getElementById('secondary-grid');
+      const wireStream = document.getElementById('wire-stream');
+
+      if (items.length === 0) {
+        leadContainer.innerHTML = `
+          <div class="py-16 text-center border border-dashed border-paper-300 dark:border-ink-800 rounded p-8">
+            <h3 class="font-headline text-2xl font-bold">No dispatches match the current filter</h3>
+            <p class="font-sans text-xs text-ink-600 dark:text-paper-300 mt-2">Trigger a live scan above to ingest fresh intelligence.</p>
           </div>
         `;
+        secondaryGrid.innerHTML = '';
+        wireStream.innerHTML = '<div class="text-xs text-ink-400 font-mono py-4">Wire queue empty.</div>';
         return;
       }
 
-      container.innerHTML = filtered.map(item => {
+      // 1. Pick Lead Story (Prefer Tier 1 if available)
+      const lead = items.find(i => i.assigned_tier === 'tier_1') || items[0];
+      const isLeadSam = lead.workflow_id === 'sam_gov_contracts';
+
+      leadContainer.innerHTML = `
+        <div onclick="openArticle('${lead.id}')" class="cursor-pointer group space-y-3">
+          <div class="flex items-center space-x-2">
+            <span class="kicker text-accent-red font-bold">★ LEAD INTELLIGENCE • ${isLeadSam ? 'DEFENSE & PROCUREMENT' : 'PATENTS & IP'}</span>
+            <span class="text-paper-300 dark:text-ink-700">•</span>
+            <span class="font-mono text-[10px] text-ink-400">${new Date(lead.created_at).toLocaleDateString()}</span>
+          </div>
+
+          <h2 class="font-headline text-3xl sm:text-4xl md:text-5xl font-bold leading-tight tracking-tight text-ink-950 dark:text-paper-50 group-hover:text-accent-red transition">
+            ${lead.title}
+          </h2>
+
+          <div class="font-headline text-base sm:text-lg italic text-ink-600 dark:text-paper-300 leading-relaxed border-l-2 border-accent-red pl-4 py-1">
+            ${lead.summary || 'Click to view full tactical briefing and analysis report.'}
+          </div>
+
+          <div class="flex items-center justify-between text-xs font-mono text-ink-400 pt-2">
+            <span class="text-accent-red font-semibold group-hover:underline">Read Full Intelligence Briefing →</span>
+            <span>${lead.assigned_tier.toUpperCase()} STRATEGIC MATCH</span>
+          </div>
+        </div>
+      `;
+
+      // 2. Secondary Highlights (items excluding lead)
+      const secondaries = items.filter(i => i.id !== lead.id).slice(0, 4);
+      secondaryGrid.innerHTML = secondaries.map(item => {
         const isSam = item.workflow_id === 'sam_gov_contracts';
-        const isTier1 = item.assigned_tier === 'tier_1';
+        return `
+          <article onclick="openArticle('${item.id}')" class="cursor-pointer group space-y-2 border-b border-paper-200 dark:border-ink-800 pb-4">
+            <div class="flex items-center justify-between">
+              <span class="kicker ${isSam ? 'text-accent-navy dark:text-blue-400' : 'text-accent-emerald dark:text-emerald-400'}">
+                ${isSam ? 'FEDERAL CONTRACT' : 'PUBLIC DOMAIN IP'}
+              </span>
+              <span class="font-mono text-[10px] text-ink-400">${item.assigned_tier}</span>
+            </div>
+            <h3 class="font-headline text-lg sm:text-xl font-bold leading-snug group-hover:text-accent-red transition text-ink-950 dark:text-paper-100">
+              ${item.title}
+            </h3>
+            <p class="font-sans text-xs text-ink-600 dark:text-paper-300 line-clamp-3 leading-relaxed">
+              ${item.summary || 'Full strategic opportunity breakdown available.'}
+            </p>
+          </article>
+        `;
+      }).join('');
 
-        const originBadge = isSam
-          ? '<span class="bg-blue-950 text-blue-400 border border-blue-800 px-2 py-0.5 rounded text-[10px] font-mono font-semibold">🏛️ SAM.GOV CONTRACT</span>'
-          : '<span class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-0.5 rounded text-[10px] font-mono font-semibold">⚖️ USPTO PATENT</span>';
-
-        const tierBadge = isTier1
-          ? '<span class="bg-amber-950 text-amber-300 border border-amber-800 px-2 py-0.5 rounded text-[10px] font-mono font-bold">💎 TIER 1</span>'
-          : '<span class="bg-slate-800 text-slate-400 px-2 py-0.5 rounded text-[10px] font-mono">⚙️ TIER 2</span>';
+      // 3. Populate The Wire (Chronological)
+      wireStream.innerHTML = allOutputs.map(item => {
+        const isSam = item.workflow_id === 'sam_gov_contracts';
+        const isNew = !seenIds.has(item.id);
 
         return `
-          <div onclick="openModal('${item.id}')" class="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-5 flex flex-col justify-between cursor-pointer hover:shadow-xl transition group card-enter">
-            <div class="space-y-3">
-              <div class="flex items-center justify-between gap-2">
-                ${originBadge}
-                ${tierBadge}
-              </div>
-              <h3 class="font-bold text-sm text-white ${isSam ? 'group-hover:text-blue-400' : 'group-hover:text-emerald-400'} transition leading-snug line-clamp-2">
-                ${item.title}
-              </h3>
-              <p class="text-xs text-slate-400 line-clamp-3 leading-relaxed">
-                ${item.summary || 'Click to view complete opportunity analysis and strategy report.'}
-              </p>
+          <div onclick="openArticle('${item.id}')" class="cursor-pointer group p-3 rounded bg-paper-100/60 dark:bg-ink-900/60 border border-paper-200 dark:border-ink-800 hover:border-ink-400 dark:hover:border-paper-300 transition space-y-1.5 relative">
+            ${isNew ? '<span class="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-accent-red"></span>' : ''}
+            <div class="flex items-center justify-between text-[10px] font-mono text-ink-400">
+              <span class="font-semibold ${isSam ? 'text-blue-600 dark:text-blue-400' : 'text-emerald-600 dark:text-emerald-400'}">
+                ${isSam ? '🏛️ SAM.GOV' : '⚖️ USPTO'}
+              </span>
+              <span>${new Date(item.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
             </div>
-
-            <div class="pt-4 mt-4 border-t border-slate-800/80 flex items-center justify-between text-[11px] font-mono text-slate-500">
-              <span>${new Date(item.created_at).toLocaleDateString()}</span>
-              <span class="text-slate-400 group-hover:text-slate-200 transition">View Report →</span>
-            </div>
+            <h4 class="font-headline font-bold text-sm leading-snug text-ink-950 dark:text-paper-100 group-hover:text-accent-red transition line-clamp-2">
+              ${item.title}
+            </h4>
+            <p class="font-sans text-[11px] text-ink-600 dark:text-paper-300 line-clamp-2 leading-relaxed">
+              ${item.summary || 'Incoming opportunity.'}
+            </p>
           </div>
         `;
       }).join('');
     }
 
-    function openModal(id) {
+    function renderDrilldown(items) {
+      const titleEl = document.getElementById('drilldown-title');
+      const kickerEl = document.getElementById('drilldown-kicker');
+      const grid = document.getElementById('drilldown-grid');
+
+      if (currentDesk === 'sam_gov_contracts') {
+        kickerEl.textContent = 'COMMERCIAL PROCUREMENT';
+        titleEl.textContent = 'Federal Contracts & Opportunities Desk';
+      } else if (currentDesk === 'uspto_patents') {
+        kickerEl.textContent = 'PATENT INTELLIGENCE';
+        titleEl.textContent = 'Public Domain & Expiring Inventions Desk';
+      } else {
+        kickerEl.textContent = 'INTELLIGENCE DESK';
+        titleEl.textContent = currentDesk.toUpperCase();
+      }
+
+      if (items.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-16 text-center border border-dashed border-paper-300 dark:border-ink-800 rounded p-8">
+            <h3 class="font-headline text-2xl font-bold">No active dispatches in this section</h3>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = items.map(item => {
+        const isSam = item.workflow_id === 'sam_gov_contracts';
+        return `
+          <article onclick="openArticle('${item.id}')" class="cursor-pointer group p-5 bg-paper-100/70 dark:bg-ink-900/70 border border-paper-200 dark:border-ink-800 rounded flex flex-col justify-between hover:shadow-md transition space-y-3">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between text-[11px] font-mono">
+                <span class="kicker ${isSam ? 'text-blue-600' : 'text-emerald-600'}">
+                  ${isSam ? 'SOLICITATION' : 'PATENT EXPIRY'}
+                </span>
+                <span class="text-ink-400">${item.assigned_tier}</span>
+              </div>
+              <h3 class="font-headline text-lg font-bold group-hover:text-accent-red transition leading-snug line-clamp-2">
+                ${item.title}
+              </h3>
+              <p class="font-sans text-xs text-ink-600 dark:text-paper-300 line-clamp-3 leading-relaxed">
+                ${item.summary || 'Click to view report.'}
+              </p>
+            </div>
+            <div class="pt-3 border-t border-paper-200 dark:border-ink-800 text-[11px] font-mono text-ink-400 flex justify-between">
+              <span>${new Date(item.created_at).toLocaleDateString()}</span>
+              <span class="text-accent-red font-semibold">Read Brief →</span>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openArticle(id) {
       const item = allOutputs.find(o => o.id === id);
       if (!item) return;
 
+      // Mark seen
+      seenIds.add(id);
+      localStorage.setItem('morningwire_seen_ids', JSON.stringify(Array.from(seenIds)));
+
       const isSam = item.workflow_id === 'sam_gov_contracts';
 
+      document.getElementById('modal-kicker').textContent = isSam ? 'FEDERAL CONTRACT OPPORTUNITY' : 'PUBLIC DOMAIN PATENT BREAKTHROUGH';
+      document.getElementById('modal-date').textContent = new Date(item.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      document.getElementById('modal-tier').textContent = item.assigned_tier.toUpperCase();
       document.getElementById('modal-title').textContent = item.title;
-      document.getElementById('modal-id').textContent = `Record ID: ${item.id}`;
+      document.getElementById('modal-deck').textContent = item.summary || 'Strategic intelligence analysis and action breakdown.';
+      document.getElementById('modal-record-id').textContent = `RECORD ID: ${item.id}`;
 
-      // Workflow badge
-      const wfEl = document.getElementById('modal-workflow');
-      if (isSam) {
-        wfEl.className = 'px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-blue-950 text-blue-400 border border-blue-800';
-        wfEl.textContent = '🏛️ SAM.GOV FEDERAL CONTRACT';
-      } else {
-        wfEl.className = 'px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950 text-emerald-400 border border-emerald-800';
-        wfEl.textContent = '⚖️ USPTO PUBLIC DOMAIN IP';
-      }
-
-      // Tier badge
-      const tierEl = document.getElementById('modal-tier');
-      if (item.assigned_tier === 'tier_1') {
-        tierEl.className = 'px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-950 text-amber-300 border border-amber-800';
-        tierEl.textContent = '💎 TIER 1 HIGH PRIORITY';
-      } else {
-        tierEl.className = 'px-2.5 py-0.5 rounded text-[11px] font-mono font-medium bg-slate-800 text-slate-300 border border-slate-700';
-        tierEl.textContent = '⚙️ TIER 2';
-      }
-
-      document.getElementById('modal-type').textContent = item.event_type || 'standard';
-
-      // Summary
-      const summaryBox = document.getElementById('modal-summary-box');
-      summaryBox.className = isSam 
-        ? 'bg-slate-950 border border-slate-800 p-4 rounded-xl text-slate-200 text-xs italic border-l-4 border-l-blue-500'
-        : 'bg-slate-950 border border-slate-800 p-4 rounded-xl text-slate-200 text-xs italic border-l-4 border-l-emerald-500';
-      summaryBox.textContent = item.summary || 'No summary available.';
-
-      // Dynamic Actions Bar
-      const actContainer = document.getElementById('modal-actions');
-      actContainer.innerHTML = '';
-
-      if (isSam && item.artifacts) {
+      // Artifacts / links
+      const artContainer = document.getElementById('modal-artifacts');
+      artContainer.innerHTML = '';
+      if (item.artifacts) {
         if (item.artifacts.sam_gov_url) {
-          actContainer.innerHTML += `<a href="${item.artifacts.sam_gov_url}" target="_blank" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition font-sans font-medium">View Notice on SAM.gov ↗</a>`;
+          artContainer.innerHTML += `
+            <a href="${item.artifacts.sam_gov_url}" target="_blank" class="px-2.5 py-1 bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-400/30 rounded text-[11px] hover:underline">
+              🔗 Official SAM.gov Solicitation Portal ↗
+            </a>
+          `;
         }
-        if (item.artifacts.poc_email) {
-          actContainer.innerHTML += `<a href="mailto:${item.artifacts.poc_email}" class="bg-slate-800 hover:bg-slate-700 text-blue-300 px-3 py-1.5 rounded-lg border border-slate-700">✉️ Email POC</a>`;
-        }
-        if (item.artifacts.naics_code) {
-          actContainer.innerHTML += `<span class="bg-slate-800 text-slate-300 px-2.5 py-1.5 rounded-lg border border-slate-700">NAICS: ${item.artifacts.naics_code}</span>`;
-        }
-        if (item.artifacts.set_aside) {
-          actContainer.innerHTML += `<span class="bg-slate-800 text-amber-300 px-2.5 py-1.5 rounded-lg border border-slate-700">Set-Aside: ${item.artifacts.set_aside}</span>`;
-        }
-      } else if (!isSam && item.artifacts) {
         if (item.artifacts.google_patents) {
-          actContainer.innerHTML += `<a href="${item.artifacts.google_patents}" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition font-sans font-medium">Google Patents ↗</a>`;
+          artContainer.innerHTML += `
+            <a href="${item.artifacts.google_patents}" target="_blank" class="px-2.5 py-1 bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border border-emerald-400/30 rounded text-[11px] hover:underline">
+              🔗 Google Patents Prior Art ↗
+            </a>
+          `;
         }
         if (item.artifacts.uspto_url) {
-          actContainer.innerHTML += `<a href="${item.artifacts.uspto_url}" target="_blank" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 px-3 py-1.5 rounded-lg border border-slate-700">USPTO Portal ↗</a>`;
+          artContainer.innerHTML += `
+            <a href="${item.artifacts.uspto_url}" target="_blank" class="px-2.5 py-1 bg-paper-200 dark:bg-ink-800 text-ink-700 dark:text-paper-300 border border-paper-300 dark:border-ink-700 rounded text-[11px] hover:underline">
+              🏛️ USPTO Patent Center ↗
+            </a>
+          `;
         }
       }
 
-      // Markdown Synthesis
-      const mdContent = item.rich_content_markdown || '_No synthesis report generated._';
-      document.getElementById('modal-markdown').innerHTML = marked.parse(mdContent);
+      // Render Markdown
+      const bodyEl = document.getElementById('modal-body');
+      if (item.rich_content_markdown) {
+        bodyEl.innerHTML = marked.parse(item.rich_content_markdown);
+      } else {
+        bodyEl.innerHTML = `<p class="italic text-ink-400">Executive summary provided: ${item.summary || 'No further markdown content.'}</p>`;
+      }
 
-      document.getElementById('modal').classList.remove('hidden');
+      document.getElementById('reading-modal').classList.remove('hidden');
     }
 
     function closeModal() {
-      document.getElementById('modal').classList.add('hidden');
+      document.getElementById('reading-modal').classList.add('hidden');
+      renderView();
     }
 
-    async function triggerScan(type) {
-      const btn = document.getElementById(type === 'sam' ? 'trigger-sam-btn' : 'trigger-uspto-btn');
-      const originalText = btn.innerHTML;
+    async function triggerScan(feed) {
+      const btn = document.getElementById(`btn-scan-${feed}`);
+      const origText = btn.innerHTML;
+      btn.innerHTML = '<span>⏳ Ingesting...</span>';
       btn.disabled = true;
-      btn.innerHTML = '<span>⏳</span><span>Scanning...</span>';
 
       try {
-        const endpoint = type === 'sam' ? '/api/trigger/sam' : '/api/trigger/uspto';
-        const res = await fetch(endpoint, { method: 'POST' });
-        if (res.ok) {
-          showToast(`${type === 'sam' ? 'SAM.gov' : 'USPTO'} opportunities scanned and enqueued!`);
-        } else {
-          showToast('Trigger failed');
+        const resp = await fetch(`/api/trigger/${feed}`, { method: 'POST' });
+        if (resp.ok) {
+          updateTicker(`Triggered ${feed.toUpperCase()} live scan cycle.`);
+          setTimeout(loadOutputs, 800);
         }
       } catch (e) {
-        showToast('Error connecting to backend');
+        console.error('Trigger scan error', e);
       } finally {
         setTimeout(() => {
+          btn.innerHTML = origText;
           btn.disabled = false;
-          btn.innerHTML = originalText;
         }, 1200);
       }
     }
 
-    function showToast(message) {
-      const container = document.getElementById('toast-container');
-      const toast = document.createElement('div');
-      toast.className = 'bg-slate-900 border border-blue-500/50 shadow-xl shadow-black/50 text-white text-xs px-4 py-3 rounded-xl pointer-events-auto flex items-center space-x-2 card-enter';
-      toast.innerHTML = `<span>🔔</span><span class="font-medium">${message}</span>`;
-      container.appendChild(toast);
-      setTimeout(() => {
-        toast.remove();
-      }, 4000);
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      loadOutputs();
-      connectWebSocket();
+    // Keyboard support: ESC closes modal
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
     });
+
+    // Boot
+    initTheme();
+    updateDateline();
+    loadOutputs();
+    connectWebSocket();
   </script>
 </body>
 </html>

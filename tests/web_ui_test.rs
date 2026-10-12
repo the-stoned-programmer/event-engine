@@ -49,7 +49,7 @@ async fn test_web_ui_endpoints_and_websocket_broadcast() {
     let index_res = client.get(&base_url).send().await.unwrap();
     assert_eq!(index_res.status(), 200);
     let html = index_res.text().await.unwrap();
-    assert!(html.contains("Universal Explorer"));
+    assert!(html.contains("The Morning Wire"));
     assert!(html.contains("Scan SAM.gov"));
     assert!(html.contains("Scan USPTO"));
 
