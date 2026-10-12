@@ -19,7 +19,10 @@ fn test_fallback_classifier_heuristics() {
     assert!(!res_simple.requires_browser);
 
     // 2. Web scrape static
-    let raw_scrape = RawEvent::new("http", "Please scrape https://example.com/blog and get the title");
+    let raw_scrape = RawEvent::new(
+        "http",
+        "Please scrape https://example.com/blog and get the title",
+    );
     let res_scrape = fallback.classify(&raw_scrape);
     assert_eq!(res_scrape.tier, Tier::Tier2Fast);
     assert_eq!(res_scrape.intent, ActionIntent::WebScrape);
@@ -36,13 +39,19 @@ fn test_fallback_classifier_heuristics() {
     assert!(res_dynamic.requires_browser);
 
     // 4. Document / heavy
-    let raw_doc = RawEvent::new("file", "Extract tables from the annual financial statement 10-K report");
+    let raw_doc = RawEvent::new(
+        "file",
+        "Extract tables from the annual financial statement 10-K report",
+    );
     let res_doc = fallback.classify(&raw_doc);
     assert_eq!(res_doc.tier, Tier::Tier3Heavy);
     assert_eq!(res_doc.intent, ActionIntent::Document);
 
     // 5. Code
-    let raw_code = RawEvent::new("git", "```rust\nfn main() { println!(\"hello\"); }\n``` refactor this");
+    let raw_code = RawEvent::new(
+        "git",
+        "```rust\nfn main() { println!(\"hello\"); }\n``` refactor this",
+    );
     let res_code = fallback.classify(&raw_code);
     assert_eq!(res_code.tier, Tier::Tier1Local);
     assert_eq!(res_code.intent, ActionIntent::Code);
@@ -93,13 +102,18 @@ async fn test_ollaya_client_with_mock_server() {
         .mount(&mock_server)
         .await;
 
-    let mut config = ClassifierConfig::default();
-    config.ollaya_url = mock_server.uri();
+    let config = ClassifierConfig {
+        ollaya_url: mock_server.uri(),
+        ..Default::default()
+    };
 
     let client = OllayaClient::new(&config);
     let raw_event = RawEvent::new("test", "Fetch dynamic web page");
 
-    let decision = client.decide(&raw_event).await.expect("Ollaya decision failed");
+    let decision = client
+        .decide(&raw_event)
+        .await
+        .expect("Ollaya decision failed");
     assert_eq!(decision.tier, Tier::Tier2Fast);
     assert_eq!(decision.intent, ActionIntent::WebScrape);
     assert_eq!(decision.confidence, 0.89);
@@ -122,5 +136,8 @@ async fn test_classifier_fallback_on_ollaya_offline() {
     // Should gracefully fall back to heuristic
     assert_eq!(classified.tier, Tier::Tier2Fast);
     assert_eq!(classified.intent, ActionIntent::WebScrape);
-    assert_eq!(classified.reasoning, Some("heuristic_web_scrape_detected".to_string()));
+    assert_eq!(
+        classified.reasoning,
+        Some("heuristic_web_scrape_detected".to_string())
+    );
 }

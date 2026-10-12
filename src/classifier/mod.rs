@@ -58,7 +58,11 @@ impl Classifier {
             Ok(decision) => {
                 info!(
                     "Ollaya classified event {} -> tier: {}, intent: {}, conf: {:.2} (model: {})",
-                    event.id, decision.tier, decision.intent, decision.confidence, decision.raw_model
+                    event.id,
+                    decision.tier,
+                    decision.intent,
+                    decision.confidence,
+                    decision.raw_model
                 );
                 ClassifiedEvent {
                     id: event.id.clone(),

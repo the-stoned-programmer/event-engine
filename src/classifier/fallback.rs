@@ -44,15 +44,26 @@ impl FallbackClassifier {
         // 2. Web scraping detection
         let contains_url = payload.contains("http://") || payload.contains("https://");
         let scrape_keywords = [
-            "scrape", "crawl", "fetch url", "extract web", "download page", "browse",
+            "scrape",
+            "crawl",
+            "fetch url",
+            "extract web",
+            "download page",
+            "browse",
         ];
-        let is_scrape_intent = contains_url
-            || scrape_keywords.iter().any(|&k| payload_lower.contains(k));
+        let is_scrape_intent =
+            contains_url || scrape_keywords.iter().any(|&k| payload_lower.contains(k));
 
         if is_scrape_intent {
             let browser_keywords = [
-                "render", "javascript", "spa", "playwright", "dynamic", "wait for selector",
-                "headless browser", "react app",
+                "render",
+                "javascript",
+                "spa",
+                "playwright",
+                "dynamic",
+                "wait for selector",
+                "headless browser",
+                "react app",
             ];
             let requires_browser = browser_keywords.iter().any(|&k| payload_lower.contains(k));
 
@@ -75,8 +86,14 @@ impl FallbackClassifier {
 
         // 3. Document / Heavy analysis detection
         let doc_keywords = [
-            ".pdf", ".docx", ".xlsx", "financial statement", "10-k", "legal contract",
-            "medical record", "large document",
+            ".pdf",
+            ".docx",
+            ".xlsx",
+            "financial statement",
+            "10-k",
+            "legal contract",
+            "medical record",
+            "large document",
         ];
         if doc_keywords.iter().any(|&k| payload_lower.contains(k)) || payload.len() > 10_000 {
             return ClassifiedEvent {
@@ -92,8 +109,17 @@ impl FallbackClassifier {
 
         // 4. Code / Technical task detection
         let code_keywords = [
-            "```", "fn ", "function ", "def ", "class ", "git diff", "impl ", "public static",
-            "refactor", "bugfix", "unit test",
+            "```",
+            "fn ",
+            "function ",
+            "def ",
+            "class ",
+            "git diff",
+            "impl ",
+            "public static",
+            "refactor",
+            "bugfix",
+            "unit test",
         ];
         if code_keywords.iter().any(|&k| payload_lower.contains(k)) {
             let tier = if payload.len() > 3000 {

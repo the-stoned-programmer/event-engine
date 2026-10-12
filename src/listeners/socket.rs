@@ -39,7 +39,10 @@ impl EventListener for UnixSocketListener {
             let _ = std::fs::create_dir_all(parent);
         }
 
-        info!("Starting Unix domain socket listener at {:?}", self.socket_path);
+        info!(
+            "Starting Unix domain socket listener at {:?}",
+            self.socket_path
+        );
         let listener = UnixListener::bind(&self.socket_path)?;
 
         while !cancel_token.is_cancelled() {

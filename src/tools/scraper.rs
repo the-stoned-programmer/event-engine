@@ -80,7 +80,10 @@ impl TwoStageScraper {
     /// Primary entry point: tries Stage 1 (lightweight) first; if insufficient or force_browser=true, escalates to Stage 2 (Playwright).
     pub async fn scrape(&self, url: &str, force_browser: bool) -> Result<ScrapeResult> {
         if force_browser {
-            info!("Force browser specified; executing Stage 2 (Playwright) directly for {}", url);
+            info!(
+                "Force browser specified; executing Stage 2 (Playwright) directly for {}",
+                url
+            );
             return self.scrape_stage2_playwright(url).await;
         }
 
@@ -89,7 +92,11 @@ impl TwoStageScraper {
             Ok(result) => {
                 // Check if Stage 1 content is rich enough or if dynamic JS is required
                 if Self::is_content_sufficient(&result.markdown) {
-                    info!("Stage 1 (Lightweight) succeeded for {} ({} chars extracted)", url, result.markdown.len());
+                    info!(
+                        "Stage 1 (Lightweight) succeeded for {} ({} chars extracted)",
+                        url,
+                        result.markdown.len()
+                    );
                     return Ok(result);
                 }
                 warn!(
@@ -99,7 +106,10 @@ impl TwoStageScraper {
                 );
             }
             Err(e) => {
-                warn!("Stage 1 failed ({}); escalating to Stage 2 (Playwright) for {}", e, url);
+                warn!(
+                    "Stage 1 failed ({}); escalating to Stage 2 (Playwright) for {}",
+                    e, url
+                );
             }
         }
 
@@ -113,9 +123,7 @@ impl TwoStageScraper {
         let status = resp.status();
 
         if !status.is_success() {
-            return Err(ScraperError::Http(
-                resp.error_for_status().unwrap_err(),
-            ));
+            return Err(ScraperError::Http(resp.error_for_status().unwrap_err()));
         }
 
         let html_content = resp.text().await?;
@@ -164,25 +172,42 @@ const { chromium } = require('playwright');
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| ScraperError::Playwright(format!("Failed to spawn node for Playwright: {}", e)))?;
+            .map_err(|e| {
+                ScraperError::Playwright(format!("Failed to spawn node for Playwright: {}", e))
+            })?;
 
         let timeout = Duration::from_secs(self.playwright_timeout_secs);
         let output = tokio::time::timeout(timeout, child.wait_with_output())
             .await
-            .map_err(|_| ScraperError::Playwright(format!("Playwright timed out after {}s", self.playwright_timeout_secs)))?
+            .map_err(|_| {
+                ScraperError::Playwright(format!(
+                    "Playwright timed out after {}s",
+                    self.playwright_timeout_secs
+                ))
+            })?
             .map_err(|e| ScraperError::Playwright(format!("Playwright process error: {}", e)))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(ScraperError::Playwright(format!("Playwright returned exit error: {}", stderr.trim())));
+            return Err(ScraperError::Playwright(format!(
+                "Playwright returned exit error: {}",
+                stderr.trim()
+            )));
         }
 
         let stdout = String::from_utf8_lossy(&output.stdout);
-        let parsed: serde_json::Value = serde_json::from_str(stdout.trim())
-            .map_err(|e| ScraperError::Playwright(format!("Failed to parse Playwright JSON output: {}", e)))?;
+        let parsed: serde_json::Value = serde_json::from_str(stdout.trim()).map_err(|e| {
+            ScraperError::Playwright(format!("Failed to parse Playwright JSON output: {}", e))
+        })?;
 
-        let raw_title = parsed.get("title").and_then(|v| v.as_str()).map(ToString::to_string);
-        let raw_html = parsed.get("html").and_then(|v| v.as_str()).unwrap_or_default();
+        let raw_title = parsed
+            .get("title")
+            .and_then(|v| v.as_str())
+            .map(ToString::to_string);
+        let raw_html = parsed
+            .get("html")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
 
         let (title, markdown) = self.clean_and_convert_html(raw_html);
         let final_title = title.or(raw_title);
@@ -210,7 +235,13 @@ const { chromium } = require('playwright');
             Ok(md) => md.trim().to_string(),
             Err(_) => {
                 // Fallback to bare text extraction if markdown conversion fails
-                document.root_element().text().collect::<Vec<_>>().join(" ").trim().to_string()
+                document
+                    .root_element()
+                    .text()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    .trim()
+                    .to_string()
             }
         };
 

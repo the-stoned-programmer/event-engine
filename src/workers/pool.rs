@@ -114,26 +114,48 @@ impl Worker {
         ];
 
         // 3. Dispatch to LLM provider
-        match self.llm_client.chat_completion(&tier_config, messages).await {
+        match self
+            .llm_client
+            .chat_completion(&tier_config, messages)
+            .await
+        {
             Ok(completion_text) => {
                 let file_sink = FileSink::new(&engine_config.default_output_dir);
-                if let Err(write_err) = file_sink.write_result(&task, &completion_text, &tier_config.model) {
+                if let Err(write_err) =
+                    file_sink.write_result(&task, &completion_text, &tier_config.model)
+                {
                     error!("Failed to write output: {}", write_err);
-                    let _ = self.queue.fail_task(&task.id, &format!("Output write error: {}", write_err));
+                    let _ = self
+                        .queue
+                        .fail_task(&task.id, &format!("Output write error: {}", write_err));
                     return;
                 }
 
                 // Complete task in SQLite queue
-                if let Err(e) = self.queue.complete_task(&task.id, &completion_text, &tier_config.model) {
-                    error!("Failed to mark task {} as completed in queue: {}", task.id, e);
+                if let Err(e) =
+                    self.queue
+                        .complete_task(&task.id, &completion_text, &tier_config.model)
+                {
+                    error!(
+                        "Failed to mark task {} as completed in queue: {}",
+                        task.id, e
+                    );
                 }
 
                 // If this is a SAM.gov contract workflow task
                 if is_sam_task {
                     let (sol_num, title, event_type) = Self::extract_sam_meta(&task);
-                    let output_id = format!("out-{}", sol_num.to_lowercase().replace(['/', ' '], "-"));
-                    let lines: Vec<&str> = completion_text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-                    let summary = lines.first().copied().unwrap_or("Federal procurement solicitation analysis.");
+                    let output_id =
+                        format!("out-{}", sol_num.to_lowercase().replace(['/', ' '], "-"));
+                    let lines: Vec<&str> = completion_text
+                        .lines()
+                        .map(str::trim)
+                        .filter(|l| !l.is_empty())
+                        .collect();
+                    let summary = lines
+                        .first()
+                        .copied()
+                        .unwrap_or("Federal procurement solicitation analysis.");
 
                     let sam_url = format!("https://sam.gov/opp/{}/view", sol_num);
                     let artifacts = serde_json::json!({
@@ -164,7 +186,10 @@ impl Worker {
                     if let Err(e) = self.queue.upsert_system_output(&record) {
                         error!("Failed to upsert system output {}: {}", output_id, e);
                     } else {
-                        info!("Saved SAM contract synthesis to system_outputs: {}", output_id);
+                        info!(
+                            "Saved SAM contract synthesis to system_outputs: {}",
+                            output_id
+                        );
                         if let Some(ref bcast) = self.ws_broadcast {
                             let frame = serde_json::json!({
                                 "workflow_id": "sam_gov_contracts",
@@ -181,8 +206,15 @@ impl Worker {
                 else if is_patent_task {
                     let (patent_num, title, event_type) = Self::extract_patent_meta(&task);
                     let output_id = format!("out-{}", patent_num.to_lowercase().replace(' ', ""));
-                    let lines: Vec<&str> = completion_text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-                    let summary = lines.first().copied().unwrap_or("Public domain utility patent analysis.");
+                    let lines: Vec<&str> = completion_text
+                        .lines()
+                        .map(str::trim)
+                        .filter(|l| !l.is_empty())
+                        .collect();
+                    let summary = lines
+                        .first()
+                        .copied()
+                        .unwrap_or("Public domain utility patent analysis.");
 
                     let google_url = format!("https://patents.google.com/patent/{}/en", patent_num);
                     let artifacts = serde_json::json!({
@@ -224,11 +256,19 @@ impl Worker {
             }
             Err(llm_err) => {
                 let err_str = llm_err.to_string();
-                warn!("Task {} failed on model {}: {}", task.id, tier_config.model, err_str);
+                warn!(
+                    "Task {} failed on model {}: {}",
+                    task.id, tier_config.model, err_str
+                );
 
                 // Check escalation
-                if let Some(next_tier) = EscalationManager::should_escalate(self.tier, &tier_config, &err_str) {
-                    info!("Escalating task {} from {} to {}", task.id, self.tier, next_tier);
+                if let Some(next_tier) =
+                    EscalationManager::should_escalate(self.tier, &tier_config, &err_str)
+                {
+                    info!(
+                        "Escalating task {} from {} to {}",
+                        task.id, self.tier, next_tier
+                    );
                     if let Err(e) = self.queue.escalate_task(&task.id, next_tier, &err_str) {
                         error!("Failed to record escalation for {}: {}", task.id, e);
                     }
@@ -308,7 +348,10 @@ impl Worker {
             }
         }
 
-        info!("Worker {} ({}) gracefully stopped", self.worker_id, self.tier);
+        info!(
+            "Worker {} ({}) gracefully stopped",
+            self.worker_id, self.tier
+        );
     }
 
     /// Extracts patent number, title, and event type from a patent task record.
@@ -318,7 +361,9 @@ impl Worker {
             .split_whitespace()
             .find(|w| {
                 let clean = w.trim_matches(|c: char| !c.is_alphanumeric());
-                clean.starts_with("US") && clean.len() >= 8 && clean[2..].chars().all(|c| c.is_ascii_digit())
+                clean.starts_with("US")
+                    && clean.len() >= 8
+                    && clean[2..].chars().all(|c| c.is_ascii_digit())
             })
             .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_string())
             .unwrap_or_else(|| format!("US{}", &task.id.replace('-', "")[..8]));
@@ -347,9 +392,14 @@ impl Worker {
             .split_whitespace()
             .find(|w| {
                 let clean = w.trim_matches(|c: char| !c.is_alphanumeric() && c != '-');
-                clean.len() >= 8 && clean.chars().any(|c| c.is_ascii_digit()) && clean.chars().any(|c| c.is_ascii_uppercase())
+                clean.len() >= 8
+                    && clean.chars().any(|c| c.is_ascii_digit())
+                    && clean.chars().any(|c| c.is_ascii_uppercase())
             })
-            .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric() && c != '-').to_string())
+            .map(|w| {
+                w.trim_matches(|c: char| !c.is_alphanumeric() && c != '-')
+                    .to_string()
+            })
             .unwrap_or_else(|| format!("SOL-{}", &task.id.replace('-', "")[..8]));
 
         let title = if let Some(dash_pos) = task.payload.find(" - ") {
@@ -360,7 +410,9 @@ impl Worker {
             format!("{} - Federal Contract Solicitation", sol_num)
         };
 
-        let event_type = if task.payload.to_lowercase().contains("presolicitation") || task.payload.contains("Type: p") {
+        let event_type = if task.payload.to_lowercase().contains("presolicitation")
+            || task.payload.contains("Type: p")
+        {
             "contract.presolicitation".to_string()
         } else {
             "contract.solicitation".to_string()

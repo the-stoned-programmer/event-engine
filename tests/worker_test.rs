@@ -146,7 +146,12 @@ async fn test_worker_model_hot_swap() {
     let hot_config = Arc::new(HotReloadConfig::new(config));
     let queue = PersistentQueue::open_in_memory().unwrap();
 
-    let worker = Worker::new("worker-swap", Tier::Tier1Local, queue.clone(), hot_config.clone());
+    let worker = Worker::new(
+        "worker-swap",
+        Tier::Tier1Local,
+        queue.clone(),
+        hot_config.clone(),
+    );
 
     // Task 1
     let event1 = ClassifiedEvent {
@@ -160,7 +165,10 @@ async fn test_worker_model_hot_swap() {
     };
     queue.enqueue(&event1).unwrap();
     assert!(worker.process_next_task().await);
-    assert_eq!(queue.get_task("task-swap-1").unwrap().unwrap().model_used, Some("qwen2.5-coder:latest".to_string()));
+    assert_eq!(
+        queue.get_task("task-swap-1").unwrap().unwrap().model_used,
+        Some("qwen2.5-coder:latest".to_string())
+    );
 
     // HOT SWAP: change model to gpt-4o-mini
     let mut new_config = (*hot_config.get()).clone();
@@ -181,7 +189,10 @@ async fn test_worker_model_hot_swap() {
     assert!(worker.process_next_task().await);
 
     // Task 2 was executed with the new model immediately!
-    assert_eq!(queue.get_task("task-swap-2").unwrap().unwrap().model_used, Some("gpt-4o-mini".to_string()));
+    assert_eq!(
+        queue.get_task("task-swap-2").unwrap().unwrap().model_used,
+        Some("gpt-4o-mini".to_string())
+    );
 }
 
 #[tokio::test]
@@ -191,7 +202,10 @@ async fn test_worker_automatic_escalation_on_failure() {
     // Fail with 500 error
     Mock::given(method("POST"))
         .and(path("/chat/completions"))
-        .respond_with(ResponseTemplate::new(500).set_body_string("Internal model failure: context length exceeded"))
+        .respond_with(
+            ResponseTemplate::new(500)
+                .set_body_string("Internal model failure: context length exceeded"),
+        )
         .mount(&mock_server)
         .await;
 

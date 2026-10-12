@@ -143,7 +143,10 @@ async fn run_coordinator(
     let initial_config = hot_config.get();
 
     let queue = PersistentQueue::open(&initial_config.db_path)?;
-    info!("Persistent SQLite queue opened at {:?}", initial_config.db_path);
+    info!(
+        "Persistent SQLite queue opened at {:?}",
+        initial_config.db_path
+    );
 
     // Startup recovery of stranded tasks
     let recovered = queue.recover_stranded_tasks(initial_config.lease_timeout_secs)?;
@@ -165,7 +168,8 @@ async fn run_coordinator(
     });
 
     // 2. Start HTTP Webhook & Web UI Listener
-    let mut http_listener = HttpWebhookListener::new(initial_config.http_port).with_queue(queue.clone());
+    let mut http_listener =
+        HttpWebhookListener::new(initial_config.http_port).with_queue(queue.clone());
     if let Some(bcast) = ws_broadcast {
         http_listener.ws_broadcast = bcast;
     }

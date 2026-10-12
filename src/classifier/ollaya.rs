@@ -106,7 +106,13 @@ impl OllayaClient {
     /// Checks if Ollaya is alive and reachable.
     pub async fn is_available(&self) -> bool {
         let url = format!("{}/api/version", self.base_url);
-        match self.client.get(&url).timeout(Duration::from_millis(1000)).send().await {
+        match self
+            .client
+            .get(&url)
+            .timeout(Duration::from_millis(1000))
+            .send()
+            .await
+        {
             Ok(res) => res.status().is_success(),
             Err(_) => false,
         }
@@ -120,9 +126,18 @@ impl OllayaClient {
 
         // Tier question
         let mut tier_criteria = HashMap::new();
-        tier_criteria.insert("tier1_local", "Simple task for local model (basic summary, format, minor query)");
-        tier_criteria.insert("tier2_fast", "Moderate complexity or time sensitive frontier task");
-        tier_criteria.insert("tier3_heavy", "Complex reasoning, multimodal, web scraping, or heavy documents");
+        tier_criteria.insert(
+            "tier1_local",
+            "Simple task for local model (basic summary, format, minor query)",
+        );
+        tier_criteria.insert(
+            "tier2_fast",
+            "Moderate complexity or time sensitive frontier task",
+        );
+        tier_criteria.insert(
+            "tier3_heavy",
+            "Complex reasoning, multimodal, web scraping, or heavy documents",
+        );
 
         questions.insert(
             "tier",
@@ -134,9 +149,15 @@ impl OllayaClient {
 
         // Intent question
         let mut intent_criteria = HashMap::new();
-        intent_criteria.insert("general", "General conversation or plain text transformation");
+        intent_criteria.insert(
+            "general",
+            "General conversation or plain text transformation",
+        );
         intent_criteria.insert("web_scrape", "Fetch URL or scrape content from the web");
-        intent_criteria.insert("document", "Document analysis, large report, or file processing");
+        intent_criteria.insert(
+            "document",
+            "Document analysis, large report, or file processing",
+        );
         intent_criteria.insert("code", "Code generation, refactoring, or script execution");
 
         questions.insert(
@@ -162,12 +183,7 @@ impl OllayaClient {
         };
 
         debug!("Sending classify request to Ollaya: {}", url);
-        let resp = self
-            .client
-            .post(&url)
-            .json(&request)
-            .send()
-            .await?;
+        let resp = self.client.post(&url).json(&request).send().await?;
 
         if !resp.status().is_success() {
             let status = resp.status().as_u16();
@@ -182,7 +198,9 @@ impl OllayaClient {
 
         // Parse Tier
         let (tier, tier_conf) = match body.answers.get("tier") {
-            Some(Answer::Choice { choice, confidence, .. }) => {
+            Some(Answer::Choice {
+                choice, confidence, ..
+            }) => {
                 let tier = choice.parse::<Tier>().unwrap_or(Tier::Tier1Local);
                 (tier, confidence.unwrap_or(0.8))
             }
@@ -191,9 +209,9 @@ impl OllayaClient {
 
         // Parse Intent
         let intent = match body.answers.get("intent") {
-            Some(Answer::Choice { choice, .. }) => {
-                choice.parse::<ActionIntent>().unwrap_or(ActionIntent::General)
-            }
+            Some(Answer::Choice { choice, .. }) => choice
+                .parse::<ActionIntent>()
+                .unwrap_or(ActionIntent::General),
             _ => ActionIntent::General,
         };
 

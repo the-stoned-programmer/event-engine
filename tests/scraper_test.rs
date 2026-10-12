@@ -86,3 +86,43 @@ async fn test_file_tools_read_write_list() {
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0], file_path);
 }
+
+#[tokio::test]
+async fn test_dynamic_tool_registration() {
+    use async_trait::async_trait;
+    use event_engine::tools::{Tool, ToolRegistry};
+    use serde_json::json;
+
+    struct EchoTool;
+    #[async_trait]
+    impl Tool for EchoTool {
+        fn name(&self) -> &str {
+            "echo"
+        }
+        fn description(&self) -> &str {
+            "Echoes input"
+        }
+        fn parameters_schema(&self) -> serde_json::Value {
+            json!({
+                "type": "object",
+                "properties": {
+                    "msg": { "type": "string" }
+                }
+            })
+        }
+        async fn execute(&self, args: serde_json::Value) -> Result<serde_json::Value, String> {
+            Ok(json!({ "reply": args.get("msg").and_then(|v| v.as_str()).unwrap_or("") }))
+        }
+    }
+
+    let mut registry = ToolRegistry::new();
+    registry.register(std::sync::Arc::new(EchoTool));
+
+    let tool = registry.get("echo").expect("tool should be registered");
+    let res = tool.execute(json!({"msg": "hello world"})).await.unwrap();
+    assert_eq!(res["reply"], "hello world");
+
+    let defs = registry.to_function_definitions();
+    assert_eq!(defs.len(), 1);
+    assert_eq!(defs[0]["function"]["name"], "echo");
+}

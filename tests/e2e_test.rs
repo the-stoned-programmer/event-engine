@@ -47,12 +47,20 @@ async fn test_end_to_end_pipeline() {
     std::fs::create_dir_all(&inbox_dir).unwrap();
     std::fs::create_dir_all(&outputs_dir).unwrap();
 
-    let mut config = EngineConfig::default();
-    config.inbox_dir = inbox_dir.clone();
-    config.default_output_dir = outputs_dir.clone();
-    config.classifier.timeout_ms = 100;
-    config.tiers.tier1_local.provider_url = mock_llm.uri();
-    config.tiers.tier1_local.model = "qwen2.5-coder:latest".to_string();
+    let mut tiers = event_engine::config::TierConfigs::default();
+    tiers.tier1_local.provider_url = mock_llm.uri();
+    tiers.tier1_local.model = "qwen2.5-coder:latest".to_string();
+
+    let config = EngineConfig {
+        inbox_dir: inbox_dir.clone(),
+        default_output_dir: outputs_dir.clone(),
+        classifier: event_engine::config::ClassifierConfig {
+            timeout_ms: 100,
+            ..Default::default()
+        },
+        tiers,
+        ..Default::default()
+    };
 
     let hot_config = Arc::new(HotReloadConfig::new(config.clone()));
     let queue = PersistentQueue::open_in_memory().unwrap();
@@ -109,10 +117,16 @@ async fn test_end_to_end_pipeline() {
         }
     }
 
-    assert!(task_claimed, "Worker should claim and process the task from inbox");
+    assert!(
+        task_claimed,
+        "Worker should claim and process the task from inbox"
+    );
 
     // 7. Verify output file was written with expected model content
-    assert!(target_output_file.exists(), "Target output file should exist at custom path");
+    assert!(
+        target_output_file.exists(),
+        "Target output file should exist at custom path"
+    );
     let output_text = std::fs::read_to_string(&target_output_file).unwrap();
     assert_eq!(output_text, "E2E Pipeline Executed Successfully");
 

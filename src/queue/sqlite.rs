@@ -246,7 +246,7 @@ impl PersistentQueue {
                     model_used, created_at, claimed_at, completed_at
              FROM tasks WHERE id = ?1",
             params![task_id],
-            |row| Self::row_to_record(row),
+            Self::row_to_record,
         )?;
 
         tx.commit()?;
@@ -284,12 +284,15 @@ impl PersistentQueue {
             |row| Ok((row.get(0)?, row.get(1)?)),
         )?;
 
-        let (new_status, new_claimed_at, new_worker_id): (TaskStatus, Option<String>, Option<String>) =
-            if retry_count + 1 >= max_retries {
-                (TaskStatus::Failed, None, None)
-            } else {
-                (TaskStatus::Pending, None, None)
-            };
+        let (new_status, new_claimed_at, new_worker_id): (
+            TaskStatus,
+            Option<String>,
+            Option<String>,
+        ) = if retry_count + 1 >= max_retries {
+            (TaskStatus::Failed, None, None)
+        } else {
+            (TaskStatus::Pending, None, None)
+        };
 
         conn.execute(
             "UPDATE tasks 
@@ -345,7 +348,7 @@ impl PersistentQueue {
                     model_used, created_at, claimed_at, completed_at
              FROM tasks WHERE id = ?1",
             params![id],
-            |row| Self::row_to_record(row),
+            Self::row_to_record,
         )
         .optional()
         .map_err(QueueError::Sqlite)
@@ -378,7 +381,10 @@ impl PersistentQueue {
 
         for (id, retry_count, max_retries) in rows {
             if retry_count + 1 >= max_retries {
-                warn!("Task {} lease expired and exceeded max retries; marking failed", id);
+                warn!(
+                    "Task {} lease expired and exceeded max retries; marking failed",
+                    id
+                );
                 tx.execute(
                     "UPDATE tasks 
                      SET status = 'failed', 
@@ -387,7 +393,11 @@ impl PersistentQueue {
                     params![id],
                 )?;
             } else {
-                info!("Task {} lease expired; recovering back to pending (retry {})", id, retry_count + 1);
+                info!(
+                    "Task {} lease expired; recovering back to pending (retry {})",
+                    id,
+                    retry_count + 1
+                );
                 tx.execute(
                     "UPDATE tasks 
                      SET status = 'pending', 
@@ -410,7 +420,9 @@ impl PersistentQueue {
         let conn = self.conn.lock().map_err(|_| QueueError::LockPoisoned)?;
         let mut stmt = conn.prepare("SELECT status, count(*) FROM tasks GROUP BY status")?;
 
-        let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, u64>(1)?)))?;
+        let rows = stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, u64>(1)?))
+        })?;
 
         let mut counts = HashMap::new();
         for item in rows {
@@ -560,7 +572,7 @@ impl PersistentQueue {
                     assigned_tier, payload, artifacts, rich_content_markdown, created_at
              FROM system_outputs WHERE id = ?1",
             params![id],
-            |row| Self::row_to_system_output(row),
+            Self::row_to_system_output,
         )
         .optional()
         .map_err(QueueError::Sqlite)
@@ -571,10 +583,8 @@ impl PersistentQueue {
         let payload_str: String = row.get(7)?;
         let artifacts_str: String = row.get(8)?;
 
-        let payload = serde_json::from_str(&payload_str)
-            .unwrap_or(serde_json::Value::Null);
-        let artifacts = serde_json::from_str(&artifacts_str)
-            .unwrap_or(serde_json::Value::Null);
+        let payload = serde_json::from_str(&payload_str).unwrap_or(serde_json::Value::Null);
+        let artifacts = serde_json::from_str(&artifacts_str).unwrap_or(serde_json::Value::Null);
 
         Ok(SystemOutputRecord {
             id: row.get(0)?,

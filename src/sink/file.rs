@@ -66,12 +66,7 @@ impl FileSink {
     }
 
     /// Formats the required standard success message.
-    pub fn format_success_message(
-        event_id: &str,
-        model: &str,
-        tier: Tier,
-        path: &Path,
-    ) -> String {
+    pub fn format_success_message(event_id: &str, model: &str, tier: Tier, path: &Path) -> String {
         format!(
             "Success: event {} processed by {} ({}), written to {}",
             event_id,

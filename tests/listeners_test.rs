@@ -107,7 +107,10 @@ async fn test_http_webhook_listener() {
 
     assert_eq!(event.source, "http_webhook");
     assert_eq!(event.payload, "Webhook trigger payload");
-    assert_eq!(event.target_output_path, Some("/tmp/http_out.txt".to_string()));
+    assert_eq!(
+        event.target_output_path,
+        Some("/tmp/http_out.txt".to_string())
+    );
 
     cancel.cancel();
 }

@@ -80,10 +80,15 @@ fn test_complete_task() {
     };
     queue.enqueue(&event).unwrap();
 
-    let claimed = queue.claim_task(Tier::Tier1Local, "worker-1").unwrap().unwrap();
+    let claimed = queue
+        .claim_task(Tier::Tier1Local, "worker-1")
+        .unwrap()
+        .unwrap();
     assert_eq!(claimed.id, "task-comp");
 
-    queue.complete_task("task-comp", "Summary generated", "qwen2.5-coder:latest").unwrap();
+    queue
+        .complete_task("task-comp", "Summary generated", "qwen2.5-coder:latest")
+        .unwrap();
 
     let record = queue.get_task("task-comp").unwrap().unwrap();
     assert_eq!(record.status, TaskStatus::Completed);
@@ -107,19 +112,28 @@ fn test_retry_and_fail_task() {
     queue.enqueue(&event).unwrap();
 
     // Claim 1
-    let _ = queue.claim_task(Tier::Tier1Local, "worker-1").unwrap().unwrap();
+    let _ = queue
+        .claim_task(Tier::Tier1Local, "worker-1")
+        .unwrap()
+        .unwrap();
     // Fail 1 -> resets to pending
     let status_1 = queue.fail_task("task-fail", "Timeout 1").unwrap();
     assert_eq!(status_1, TaskStatus::Pending);
 
     // Claim 2
-    let _ = queue.claim_task(Tier::Tier1Local, "worker-1").unwrap().unwrap();
+    let _ = queue
+        .claim_task(Tier::Tier1Local, "worker-1")
+        .unwrap()
+        .unwrap();
     // Fail 2 -> resets to pending
     let status_2 = queue.fail_task("task-fail", "Timeout 2").unwrap();
     assert_eq!(status_2, TaskStatus::Pending);
 
     // Claim 3
-    let _ = queue.claim_task(Tier::Tier1Local, "worker-1").unwrap().unwrap();
+    let _ = queue
+        .claim_task(Tier::Tier1Local, "worker-1")
+        .unwrap()
+        .unwrap();
     // Fail 3 -> reached max retries (3) -> Final Failed status
     let status_3 = queue.fail_task("task-fail", "Fatal error").unwrap();
     assert_eq!(status_3, TaskStatus::Failed);
@@ -143,16 +157,30 @@ fn test_escalation_workflow() {
     };
     queue.enqueue(&event).unwrap();
 
-    let _ = queue.claim_task(Tier::Tier1Local, "worker-local").unwrap().unwrap();
+    let _ = queue
+        .claim_task(Tier::Tier1Local, "worker-local")
+        .unwrap()
+        .unwrap();
 
     // Worker local realizes task is too complex, escalates to Tier 2
-    queue.escalate_task("task-esc", Tier::Tier2Fast, "Local model context limit reached").unwrap();
+    queue
+        .escalate_task(
+            "task-esc",
+            Tier::Tier2Fast,
+            "Local model context limit reached",
+        )
+        .unwrap();
 
     // Local worker finds nothing in Tier 1
-    assert!(queue.claim_task(Tier::Tier1Local, "worker-local").unwrap().is_none());
+    assert!(queue
+        .claim_task(Tier::Tier1Local, "worker-local")
+        .unwrap()
+        .is_none());
 
     // Tier 2 worker finds the escalated task!
-    let claimed_tier2 = queue.claim_task(Tier::Tier2Fast, "worker-frontier").unwrap();
+    let claimed_tier2 = queue
+        .claim_task(Tier::Tier2Fast, "worker-frontier")
+        .unwrap();
     assert!(claimed_tier2.is_some());
     let task = claimed_tier2.unwrap();
     assert_eq!(task.id, "task-esc");
@@ -174,7 +202,10 @@ fn test_crash_recovery_of_stranded_tasks() {
     queue.enqueue(&event).unwrap();
 
     // Task claimed by a worker that dies
-    let _ = queue.claim_task(Tier::Tier1Local, "dead-worker").unwrap().unwrap();
+    let _ = queue
+        .claim_task(Tier::Tier1Local, "dead-worker")
+        .unwrap()
+        .unwrap();
 
     // Verify currently processing
     let rec = queue.get_task("task-crash").unwrap().unwrap();
@@ -191,7 +222,9 @@ fn test_crash_recovery_of_stranded_tasks() {
     assert!(rec_after.claimed_at.is_none());
 
     // New worker can re-claim it cleanly
-    let reclaimed = queue.claim_task(Tier::Tier1Local, "healthy-worker").unwrap();
+    let reclaimed = queue
+        .claim_task(Tier::Tier1Local, "healthy-worker")
+        .unwrap();
     assert!(reclaimed.is_some());
 }
 
@@ -241,17 +274,26 @@ fn test_system_outputs_crud() {
         assigned_tier: "tier_1".to_string(),
         payload: json!({"patent_number": "US10842100"}),
         artifacts: json!({"google_patents": "https://patents.google.com/patent/US10842100/en"}),
-        rich_content_markdown: Some("## Core Innovation\nAutonomous obstacle avoidance.".to_string()),
+        rich_content_markdown: Some(
+            "## Core Innovation\nAutonomous obstacle avoidance.".to_string(),
+        ),
         created_at: "2026-10-10T12:00:00Z".to_string(),
     };
 
-    queue.upsert_system_output(&record).expect("Failed to upsert system output");
+    queue
+        .upsert_system_output(&record)
+        .expect("Failed to upsert system output");
 
-    let retrieved = queue.get_system_output("out-123").unwrap().expect("Record should exist");
+    let retrieved = queue
+        .get_system_output("out-123")
+        .unwrap()
+        .expect("Record should exist");
     assert_eq!(retrieved.title, "US10842100 - Autonomous Drone Navigation");
     assert_eq!(retrieved.assigned_tier, "tier_1");
 
-    let list = queue.list_system_outputs(Some("uspto_patents"), Some("tier_1"), 10).unwrap();
+    let list = queue
+        .list_system_outputs(Some("uspto_patents"), Some("tier_1"), 10)
+        .unwrap();
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].id, "out-123");
 }

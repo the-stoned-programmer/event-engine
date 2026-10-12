@@ -1,8 +1,8 @@
+pub mod classifier;
 pub mod config;
 pub mod event;
+pub mod listeners;
 pub mod queue;
-pub mod classifier;
+pub mod sink;
 pub mod tools;
 pub mod workers;
-pub mod listeners;
-pub mod sink;

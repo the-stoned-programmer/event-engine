@@ -120,7 +120,10 @@ async fn dashboard_handler() -> impl IntoResponse {
 }
 
 async fn health_handler() -> impl IntoResponse {
-    (StatusCode::OK, Json(serde_json::json!({"status": "healthy"})))
+    (
+        StatusCode::OK,
+        Json(serde_json::json!({"status": "healthy"})),
+    )
 }
 
 async fn events_handler(
@@ -159,10 +162,7 @@ async fn events_handler(
     }
 }
 
-async fn ws_handler(
-    ws: WebSocketUpgrade,
-    State(state): State<Arc<AppState>>,
-) -> impl IntoResponse {
+async fn ws_handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> impl IntoResponse {
     let broadcast_tx = state.ws_broadcast.clone();
     ws.on_upgrade(move |socket| handle_socket(socket, broadcast_tx))
 }
@@ -204,7 +204,10 @@ async fn broadcast_handler(
 ) -> impl IntoResponse {
     let payload_str = payload.to_string();
     let _ = state.ws_broadcast.send(payload_str);
-    (StatusCode::OK, Json(serde_json::json!({"status": "broadcasted"})))
+    (
+        StatusCode::OK,
+        Json(serde_json::json!({"status": "broadcasted"})),
+    )
 }
 
 async fn outputs_handler(
@@ -258,9 +261,7 @@ async fn output_by_id_handler(
     }
 }
 
-async fn trigger_uspto_handler(
-    State(state): State<Arc<AppState>>,
-) -> impl IntoResponse {
+async fn trigger_uspto_handler(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     // Generate a diverse cohort of high-value utility patents matching Condition A and Condition B
     let candidates = [
         (
@@ -302,14 +303,13 @@ async fn trigger_uspto_handler(
 
     let mut enqueued = Vec::new();
     for (p_num, title, event_type, condition, payload) in candidates {
-        let event = RawEvent::new("uspto_web_trigger", payload)
-            .with_metadata(serde_json::json!({
-                "workflow_id": "uspto_patents",
-                "event_type": event_type,
-                "patent_number": p_num,
-                "title": title,
-                "condition": condition
-            }));
+        let event = RawEvent::new("uspto_web_trigger", payload).with_metadata(serde_json::json!({
+            "workflow_id": "uspto_patents",
+            "event_type": event_type,
+            "patent_number": p_num,
+            "title": title,
+            "condition": condition
+        }));
 
         let id = event.id.clone();
         if state.tx.send(event).await.is_ok() {
@@ -332,9 +332,7 @@ async fn trigger_uspto_handler(
     )
 }
 
-async fn trigger_sam_handler(
-    State(state): State<Arc<AppState>>,
-) -> impl IntoResponse {
+async fn trigger_sam_handler(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     // Generate high-value federal procurement solicitations
     let opportunities = [
         (
@@ -391,17 +389,16 @@ async fn trigger_sam_handler(
 
     let mut enqueued = Vec::new();
     for (sol_num, title, event_type, agency, naics, set_aside, budget, payload) in opportunities {
-        let event = RawEvent::new("sam_web_trigger", payload)
-            .with_metadata(serde_json::json!({
-                "workflow_id": "sam_gov_contracts",
-                "event_type": event_type,
-                "solicitation_number": sol_num,
-                "title": title,
-                "agency": agency,
-                "naics_code": naics,
-                "set_aside": set_aside,
-                "budget": budget
-            }));
+        let event = RawEvent::new("sam_web_trigger", payload).with_metadata(serde_json::json!({
+            "workflow_id": "sam_gov_contracts",
+            "event_type": event_type,
+            "solicitation_number": sol_num,
+            "title": title,
+            "agency": agency,
+            "naics_code": naics,
+            "set_aside": set_aside,
+            "budget": budget
+        }));
 
         let id = event.id.clone();
         if state.tx.send(event).await.is_ok() {

@@ -181,6 +181,40 @@ pub struct TierConfigs {
     pub tier3_heavy: TierConfig,
 }
 
+impl Default for TierConfigs {
+    fn default() -> Self {
+        Self {
+            tier1_local: TierConfig {
+                provider_url: "http://localhost:11434/v1".to_string(),
+                model: "qwen2.5-coder:latest".to_string(),
+                api_key: Some("ollama".to_string()),
+                api_key_env: None,
+                concurrency: 2,
+                can_escalate: true,
+                timeout_secs: 60,
+            },
+            tier2_fast: TierConfig {
+                provider_url: "https://generativelanguage.googleapis.com/v1beta/openai".to_string(),
+                model: "gemini-3.8-flash".to_string(),
+                api_key: None,
+                api_key_env: Some("GEMINI_API_KEY".to_string()),
+                concurrency: 5,
+                can_escalate: true,
+                timeout_secs: 60,
+            },
+            tier3_heavy: TierConfig {
+                provider_url: "https://generativelanguage.googleapis.com/v1beta/openai".to_string(),
+                model: "gemini-3.1-pro-preview".to_string(),
+                api_key: None,
+                api_key_env: Some("GEMINI_API_KEY".to_string()),
+                concurrency: 5,
+                can_escalate: false,
+                timeout_secs: 120,
+            },
+        }
+    }
+}
+
 impl TierConfigs {
     pub fn get(&self, tier: &Tier) -> &TierConfig {
         match tier {
@@ -201,35 +235,7 @@ impl Default for EngineConfig {
             socket_path: default_socket_path(),
             lease_timeout_secs: default_lease_timeout_secs(),
             classifier: ClassifierConfig::default(),
-            tiers: TierConfigs {
-                tier1_local: TierConfig {
-                    provider_url: "http://localhost:11434/v1".to_string(),
-                    model: "qwen2.5-coder:latest".to_string(),
-                    api_key: Some("ollama".to_string()),
-                    api_key_env: None,
-                    concurrency: 2,
-                    can_escalate: true,
-                    timeout_secs: 60,
-                },
-                tier2_fast: TierConfig {
-                    provider_url: "https://generativelanguage.googleapis.com/v1beta/openai".to_string(),
-                    model: "gemini-3.8-flash".to_string(),
-                    api_key: None,
-                    api_key_env: Some("GEMINI_API_KEY".to_string()),
-                    concurrency: 5,
-                    can_escalate: true,
-                    timeout_secs: 60,
-                },
-                tier3_heavy: TierConfig {
-                    provider_url: "https://generativelanguage.googleapis.com/v1beta/openai".to_string(),
-                    model: "gemini-3.1-pro-preview".to_string(),
-                    api_key: None,
-                    api_key_env: Some("GEMINI_API_KEY".to_string()),
-                    concurrency: 5,
-                    can_escalate: false,
-                    timeout_secs: 120,
-                },
-            },
+            tiers: TierConfigs::default(),
         }
     }
 }
@@ -270,24 +276,25 @@ impl HotReloadConfig {
         let swap_clone = Arc::clone(&arc_swap);
         let watch_path = path_buf.clone();
 
-        let mut watcher = notify::recommended_watcher(move |res: notify::Result<Event>| match res {
-            Ok(event) => match event.kind {
-                EventKind::Modify(_) | EventKind::Create(_) => {
-                    info!("Detected modification to config file: {:?}", watch_path);
-                    match EngineConfig::from_file(&watch_path) {
-                        Ok(new_config) => {
-                            swap_clone.store(Arc::new(new_config));
-                            info!("Hot-swapped engine configuration successfully");
-                        }
-                        Err(e) => {
-                            error!("Failed to reload config file {:?}: {}", watch_path, e);
+        let mut watcher =
+            notify::recommended_watcher(move |res: notify::Result<Event>| match res {
+                Ok(event) => match event.kind {
+                    EventKind::Modify(_) | EventKind::Create(_) => {
+                        info!("Detected modification to config file: {:?}", watch_path);
+                        match EngineConfig::from_file(&watch_path) {
+                            Ok(new_config) => {
+                                swap_clone.store(Arc::new(new_config));
+                                info!("Hot-swapped engine configuration successfully");
+                            }
+                            Err(e) => {
+                                error!("Failed to reload config file {:?}: {}", watch_path, e);
+                            }
                         }
                     }
-                }
-                _ => {}
-            },
-            Err(e) => error!("Config file watcher error: {}", e),
-        })?;
+                    _ => {}
+                },
+                Err(e) => error!("Config file watcher error: {}", e),
+            })?;
 
         // Watch parent directory or file directly
         if let Some(parent) = path_buf.parent() {

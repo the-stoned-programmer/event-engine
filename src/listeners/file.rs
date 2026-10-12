@@ -54,7 +54,10 @@ impl EventListener for FileWatcherListener {
                             if !path.is_file() {
                                 continue;
                             }
-                            let filename = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+                            let filename = path
+                                .file_name()
+                                .and_then(|n| n.to_str())
+                                .unwrap_or_default();
                             if filename.starts_with('.') || filename.ends_with(".tmp") {
                                 continue;
                             }
@@ -72,7 +75,9 @@ impl EventListener for FileWatcherListener {
                                     debug!("File watcher ingested file: {:?}", path);
 
                                     // Check if content is structured JSON
-                                    let raw_event = if let Ok(json_val) = serde_json::from_str::<serde_json::Value>(&content) {
+                                    let raw_event = if let Ok(json_val) =
+                                        serde_json::from_str::<serde_json::Value>(&content)
+                                    {
                                         let payload = json_val
                                             .get("payload")
                                             .and_then(|v| v.as_str())

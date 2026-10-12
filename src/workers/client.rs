@@ -98,7 +98,10 @@ impl LlmClient {
         config: &TierConfig,
         messages: Vec<ChatMessage>,
     ) -> Result<String> {
-        let endpoint = format!("{}/chat/completions", config.provider_url.trim_end_matches('/'));
+        let endpoint = format!(
+            "{}/chat/completions",
+            config.provider_url.trim_end_matches('/')
+        );
 
         let mut headers = HeaderMap::new();
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
@@ -122,7 +125,10 @@ impl LlmClient {
             temperature: Some(0.7),
         };
 
-        debug!("Dispatching LLM request to {} (model: {})", endpoint, config.model);
+        debug!(
+            "Dispatching LLM request to {} (model: {})",
+            endpoint, config.model
+        );
 
         let timeout = Duration::from_secs(config.timeout_secs);
         let resp = self

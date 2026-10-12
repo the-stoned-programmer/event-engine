@@ -20,16 +20,37 @@ fn test_tier_transitions_and_parsing() {
 
 #[test]
 fn test_action_intent_and_status_parsing() {
-    assert_eq!("web_scrape".parse::<ActionIntent>().unwrap(), ActionIntent::WebScrape);
-    assert_eq!("document".parse::<ActionIntent>().unwrap(), ActionIntent::Document);
+    assert_eq!(
+        "web_scrape".parse::<ActionIntent>().unwrap(),
+        ActionIntent::WebScrape
+    );
+    assert_eq!(
+        "document".parse::<ActionIntent>().unwrap(),
+        ActionIntent::Document
+    );
     assert_eq!("code".parse::<ActionIntent>().unwrap(), ActionIntent::Code);
-    assert_eq!("anything_else".parse::<ActionIntent>().unwrap(), ActionIntent::General);
+    assert_eq!(
+        "anything_else".parse::<ActionIntent>().unwrap(),
+        ActionIntent::General
+    );
 
-    assert_eq!("pending".parse::<TaskStatus>().unwrap(), TaskStatus::Pending);
-    assert_eq!("processing".parse::<TaskStatus>().unwrap(), TaskStatus::Processing);
-    assert_eq!("completed".parse::<TaskStatus>().unwrap(), TaskStatus::Completed);
+    assert_eq!(
+        "pending".parse::<TaskStatus>().unwrap(),
+        TaskStatus::Pending
+    );
+    assert_eq!(
+        "processing".parse::<TaskStatus>().unwrap(),
+        TaskStatus::Processing
+    );
+    assert_eq!(
+        "completed".parse::<TaskStatus>().unwrap(),
+        TaskStatus::Completed
+    );
     assert_eq!("failed".parse::<TaskStatus>().unwrap(), TaskStatus::Failed);
-    assert_eq!("escalated".parse::<TaskStatus>().unwrap(), TaskStatus::Escalated);
+    assert_eq!(
+        "escalated".parse::<TaskStatus>().unwrap(),
+        TaskStatus::Escalated
+    );
 }
 
 #[test]
@@ -40,7 +61,10 @@ fn test_raw_event_builder() {
 
     assert_eq!(event.source, "http_webhook");
     assert_eq!(event.payload, "{\"message\": \"hello\"}");
-    assert_eq!(event.target_output_path, Some("/tmp/result.json".to_string()));
+    assert_eq!(
+        event.target_output_path,
+        Some("/tmp/result.json".to_string())
+    );
     assert!(event.metadata.is_some());
 }
 
@@ -57,7 +81,10 @@ fn test_default_config_and_serialization() {
     assert!(toml_str.contains("gemini-3.8-flash"));
 
     let parsed: EngineConfig = toml::from_str(&toml_str).expect("failed to parse back toml");
-    assert_eq!(parsed.tiers.tier1_local.model, config.tiers.tier1_local.model);
+    assert_eq!(
+        parsed.tiers.tier1_local.model,
+        config.tiers.tier1_local.model
+    );
 }
 
 #[test]
@@ -69,7 +96,10 @@ fn test_hot_reload_config_swap() {
     file.flush().unwrap();
 
     let hot_reload = HotReloadConfig::load_and_watch(file.path()).unwrap();
-    assert_eq!(hot_reload.get().tiers.tier1_local.model, "qwen2.5-coder:latest");
+    assert_eq!(
+        hot_reload.get().tiers.tier1_local.model,
+        "qwen2.5-coder:latest"
+    );
 
     // Mutate in memory
     let mut updated_config = (*hot_reload.get()).clone();

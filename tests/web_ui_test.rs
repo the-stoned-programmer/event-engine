@@ -66,7 +66,10 @@ async fn test_web_ui_endpoints_and_websocket_broadcast() {
 
     // 3. Test GET /api/outputs returns the inserted record
     let outputs_res = client
-        .get(format!("{}/api/outputs?workflow_id=uspto_patents", base_url))
+        .get(format!(
+            "{}/api/outputs?workflow_id=uspto_patents",
+            base_url
+        ))
         .send()
         .await
         .unwrap();
@@ -74,7 +77,10 @@ async fn test_web_ui_endpoints_and_websocket_broadcast() {
     let outputs: Vec<serde_json::Value> = outputs_res.json().await.unwrap();
     assert_eq!(outputs.len(), 1);
     assert_eq!(outputs[0]["id"], "out-uspto-99");
-    assert_eq!(outputs[0]["title"], "US10842100 - Autonomous Drone Navigation");
+    assert_eq!(
+        outputs[0]["title"],
+        "US10842100 - Autonomous Drone Navigation"
+    );
 
     // 3. Test GET /api/outputs/:id
     let single_res = client
