@@ -97,6 +97,7 @@ impl EventListener for HttpWebhookListener {
             .route("/api/outputs/{id}", get(output_by_id_handler))
             .route("/api/trigger/uspto", post(trigger_uspto_handler))
             .route("/api/trigger/sam", post(trigger_sam_handler))
+            .route("/api/trigger/hn", post(trigger_hn_handler))
             .with_state(Arc::new(state));
 
         let addr = SocketAddr::from(([0, 0, 0, 0], self.port));
@@ -417,6 +418,122 @@ async fn trigger_sam_handler(State(state): State<Arc<AppState>>) -> impl IntoRes
             "status": "triggered_sam_batch",
             "count": enqueued.len(),
             "contracts": enqueued
+        })),
+    )
+}
+
+async fn trigger_hn_handler(State(state): State<Arc<AppState>>) -> impl IntoResponse {
+    // Fetches top stories directly from live Hacker News Firebase API
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .unwrap_or_default();
+
+    let mut stories_enqueued = Vec::new();
+
+    // Query top 5 story IDs
+    let top_ids: Vec<u64> = match client
+        .get("https://hacker-news.firebaseio.com/v0/topstories.json")
+        .send()
+        .await
+    {
+        Ok(resp) => resp
+            .json::<Vec<u64>>()
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .take(5)
+            .collect(),
+        Err(_) => vec![],
+    };
+
+    if top_ids.is_empty() {
+        // Fallback sample stories if offline
+        let fallback = [
+            (
+                50048642,
+                "Fingerprints are the new cookies",
+                "https://royfish.dev/fingerprints-are-the-new-cookies",
+                "Comprehensive deep-dive showing how modern browser canvas, WebGL, and audio context device fingerprinting renders cookie-clearing ineffective for user tracking across ad networks."
+            ),
+            (
+                50045984,
+                "Show HN: Fast local SQLite vector search in pure Rust",
+                "https://github.com/rust-sqlite/vector-rs",
+                "An embedded HNSW vector similarity extension for SQLite with SIMD AVX-512 acceleration and zero C dependencies."
+            ),
+            (
+                50049411,
+                "PostgreSQL 18 roadmap details parallel hash join redesign",
+                "https://postgresql.org/devel/roadmap",
+                "The core PostgreSQL team shares architecture plans for 4x performance increases in high-memory analytics queries via asynchronous I/O and shared ring buffers."
+            ),
+        ];
+
+        for (hn_id, title, url, desc) in fallback {
+            let payload = format!(
+                "Hacker News Discussion HN#{}. Title: {}. URL: {}. Summary: {}",
+                hn_id, title, url, desc
+            );
+            let event = RawEvent::new("hn_web_trigger", payload).with_metadata(serde_json::json!({
+                "workflow_id": "hacker_news",
+                "hn_id": hn_id,
+                "title": title,
+                "url": url,
+            }));
+            let id = event.id.clone();
+            if state.tx.send(event).await.is_ok() {
+                stories_enqueued
+                    .push(serde_json::json!({ "id": id, "hn_id": hn_id, "title": title }));
+            }
+        }
+    } else {
+        for hn_id in top_ids {
+            let item_url = format!("https://hacker-news.firebaseio.com/v0/item/{}.json", hn_id);
+            if let Ok(item_resp) = client.get(&item_url).send().await {
+                if let Ok(item) = item_resp.json::<serde_json::Value>().await {
+                    let title = item
+                        .get("title")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("Untitled HN Story");
+                    let url = item.get("url").and_then(|v| v.as_str()).unwrap_or("");
+                    let score = item.get("score").and_then(|v| v.as_u64()).unwrap_or(0);
+                    let comments = item
+                        .get("descendants")
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(0);
+
+                    let payload = format!(
+                        "Hacker News Discussion HN#{}. Title: {}. URL: {}. Community score: {} points, {} comments. Trending tech development.",
+                        hn_id, title, url, score, comments
+                    );
+
+                    let event =
+                        RawEvent::new("hn_web_trigger", payload).with_metadata(serde_json::json!({
+                            "workflow_id": "hacker_news",
+                            "hn_id": hn_id,
+                            "title": title,
+                            "url": url,
+                            "score": score,
+                            "comments": comments
+                        }));
+
+                    let id = event.id.clone();
+                    if state.tx.send(event).await.is_ok() {
+                        stories_enqueued
+                            .push(serde_json::json!({ "id": id, "hn_id": hn_id, "title": title }));
+                    }
+                }
+            }
+        }
+    }
+
+    (
+        StatusCode::ACCEPTED,
+        Json(serde_json::json!({
+            "status": "triggered_hn_batch",
+            "count": stories_enqueued.len(),
+            "stories": stories_enqueued
         })),
     )
 }

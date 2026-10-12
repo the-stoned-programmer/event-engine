@@ -117,6 +117,10 @@
           <button onclick="triggerScan('uspto')" id="btn-scan-uspto" class="hover:text-accent-red dark:hover:text-white transition flex items-center space-x-1 font-semibold text-[11px]">
             <span>⚖️ Scan USPTO</span>
           </button>
+          <span class="text-paper-300 dark:text-ink-700">•</span>
+          <button onclick="triggerScan('hn')" id="btn-scan-hn" class="hover:text-accent-red dark:hover:text-white transition flex items-center space-x-1 font-semibold text-[11px]">
+            <span>🔥 Scan Hacker News</span>
+          </button>
         </div>
 
         <span class="text-paper-300 dark:text-ink-700">|</span>
@@ -179,6 +183,12 @@
           <li>
             <button onclick="setDesk('uspto_patents')" id="desk-uspto_patents" class="desk-btn text-ink-600 dark:text-paper-300 hover:text-ink-950 dark:hover:text-white transition px-2 py-1">
               Patents & Public Domain <span id="count-uspto" class="text-[11px] font-mono ml-1 text-ink-400 font-normal">(0)</span>
+            </button>
+          </li>
+          <li class="text-paper-300 dark:text-ink-700 hidden sm:inline">/</li>
+          <li>
+            <button onclick="setDesk('hacker_news')" id="desk-hacker_news" class="desk-btn text-ink-600 dark:text-paper-300 hover:text-ink-950 dark:hover:text-white transition px-2 py-1">
+              Hacker News Radar <span id="count-hn" class="text-[11px] font-mono ml-1 text-ink-400 font-normal">(0)</span>
             </button>
           </li>
           <li class="text-paper-300 dark:text-ink-700 hidden sm:inline">/</li>
@@ -441,10 +451,12 @@
     function updateCounts() {
       const samCount = allOutputs.filter(o => o.workflow_id === 'sam_gov_contracts').length;
       const usptoCount = allOutputs.filter(o => o.workflow_id === 'uspto_patents').length;
+      const hnCount = allOutputs.filter(o => o.workflow_id === 'hacker_news').length;
 
       document.getElementById('count-all').textContent = `(${allOutputs.length})`;
       document.getElementById('count-sam').textContent = `(${samCount})`;
       document.getElementById('count-uspto').textContent = `(${usptoCount})`;
+      document.getElementById('count-hn').textContent = `(${hnCount})`;
       document.getElementById('wire-count').textContent = allOutputs.length;
     }
 
@@ -530,11 +542,13 @@
       // 1. Pick Lead Story (Prefer Tier 1 if available)
       const lead = items.find(i => i.assigned_tier === 'tier_1') || items[0];
       const isLeadSam = lead.workflow_id === 'sam_gov_contracts';
+      const isLeadPatent = lead.workflow_id === 'uspto_patents';
+      const leadKicker = isLeadSam ? 'DEFENSE & PROCUREMENT' : (isLeadPatent ? 'PATENTS & IP' : 'HACKER NEWS RADAR');
 
       leadContainer.innerHTML = `
         <div onclick="openArticle('${lead.id}')" class="cursor-pointer group space-y-3">
           <div class="flex items-center space-x-2">
-            <span class="kicker text-accent-red font-bold">★ LEAD INTELLIGENCE • ${isLeadSam ? 'DEFENSE & PROCUREMENT' : 'PATENTS & IP'}</span>
+            <span class="kicker text-accent-red font-bold">★ LEAD INTELLIGENCE • ${leadKicker}</span>
             <span class="text-paper-300 dark:text-ink-700">•</span>
             <span class="font-mono text-[10px] text-ink-400">${new Date(lead.created_at).toLocaleDateString()}</span>
           </div>
@@ -558,11 +572,15 @@
       const secondaries = items.filter(i => i.id !== lead.id).slice(0, 4);
       secondaryGrid.innerHTML = secondaries.map(item => {
         const isSam = item.workflow_id === 'sam_gov_contracts';
+        const isPatent = item.workflow_id === 'uspto_patents';
+        const kickerText = isSam ? 'FEDERAL CONTRACT' : (isPatent ? 'PUBLIC DOMAIN IP' : 'HACKER NEWS');
+        const kickerColor = isSam ? 'text-accent-navy dark:text-blue-400' : (isPatent ? 'text-accent-emerald dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400');
+
         return `
           <article onclick="openArticle('${item.id}')" class="cursor-pointer group space-y-2 border-b border-paper-200 dark:border-ink-800 pb-4">
             <div class="flex items-center justify-between">
-              <span class="kicker ${isSam ? 'text-accent-navy dark:text-blue-400' : 'text-accent-emerald dark:text-emerald-400'}">
-                ${isSam ? 'FEDERAL CONTRACT' : 'PUBLIC DOMAIN IP'}
+              <span class="kicker ${kickerColor}">
+                ${kickerText}
               </span>
               <span class="font-mono text-[10px] text-ink-400">${item.assigned_tier}</span>
             </div>
@@ -579,14 +597,18 @@
       // 3. Populate The Wire (Chronological)
       wireStream.innerHTML = allOutputs.map(item => {
         const isSam = item.workflow_id === 'sam_gov_contracts';
+        const isPatent = item.workflow_id === 'uspto_patents';
         const isNew = !seenIds.has(item.id);
+
+        const badgeLabel = isSam ? '🏛️ SAM.GOV' : (isPatent ? '⚖️ USPTO' : '🔥 HACKER NEWS');
+        const badgeColor = isSam ? 'text-blue-600 dark:text-blue-400' : (isPatent ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400');
 
         return `
           <div onclick="openArticle('${item.id}')" class="cursor-pointer group p-3 rounded bg-paper-100/60 dark:bg-ink-900/60 border border-paper-200 dark:border-ink-800 hover:border-ink-400 dark:hover:border-paper-300 transition space-y-1.5 relative">
             ${isNew ? '<span class="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-accent-red"></span>' : ''}
             <div class="flex items-center justify-between text-[10px] font-mono text-ink-400">
-              <span class="font-semibold ${isSam ? 'text-blue-600 dark:text-blue-400' : 'text-emerald-600 dark:text-emerald-400'}">
-                ${isSam ? '🏛️ SAM.GOV' : '⚖️ USPTO'}
+              <span class="font-semibold ${badgeColor}">
+                ${badgeLabel}
               </span>
               <span>${new Date(item.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
             </div>
@@ -612,6 +634,9 @@
       } else if (currentDesk === 'uspto_patents') {
         kickerEl.textContent = 'PATENT INTELLIGENCE';
         titleEl.textContent = 'Public Domain & Expiring Inventions Desk';
+      } else if (currentDesk === 'hacker_news') {
+        kickerEl.textContent = 'TECHNOLOGY RADAR';
+        titleEl.textContent = 'Hacker News Trending Intelligence Desk';
       } else {
         kickerEl.textContent = 'INTELLIGENCE DESK';
         titleEl.textContent = currentDesk.toUpperCase();
@@ -662,8 +687,9 @@
       localStorage.setItem('morningwire_seen_ids', JSON.stringify(Array.from(seenIds)));
 
       const isSam = item.workflow_id === 'sam_gov_contracts';
+      const isPatent = item.workflow_id === 'uspto_patents';
 
-      document.getElementById('modal-kicker').textContent = isSam ? 'FEDERAL CONTRACT OPPORTUNITY' : 'PUBLIC DOMAIN PATENT BREAKTHROUGH';
+      document.getElementById('modal-kicker').textContent = isSam ? 'FEDERAL CONTRACT OPPORTUNITY' : (isPatent ? 'PUBLIC DOMAIN PATENT BREAKTHROUGH' : 'HACKER NEWS DEVELOPMENT');
       document.getElementById('modal-date').textContent = new Date(item.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
       document.getElementById('modal-tier').textContent = item.assigned_tier.toUpperCase();
       document.getElementById('modal-title').textContent = item.title;
@@ -692,6 +718,20 @@
           artContainer.innerHTML += `
             <a href="${item.artifacts.uspto_url}" target="_blank" class="px-2.5 py-1 bg-paper-200 dark:bg-ink-800 text-ink-700 dark:text-paper-300 border border-paper-300 dark:border-ink-700 rounded text-[11px] hover:underline">
               🏛️ USPTO Patent Center ↗
+            </a>
+          `;
+        }
+        if (item.artifacts.hn_url) {
+          artContainer.innerHTML += `
+            <a href="${item.artifacts.hn_url}" target="_blank" class="px-2.5 py-1 bg-amber-900/20 text-amber-600 dark:text-amber-400 border border-amber-400/30 rounded text-[11px] hover:underline">
+              💬 Hacker News Discussion ↗
+            </a>
+          `;
+        }
+        if (item.artifacts.article_url) {
+          artContainer.innerHTML += `
+            <a href="${item.artifacts.article_url}" target="_blank" class="px-2.5 py-1 bg-paper-200 dark:bg-ink-800 text-ink-800 dark:text-paper-200 border border-paper-300 dark:border-ink-700 rounded text-[11px] hover:underline">
+              🔗 Original Source Article ↗
             </a>
           `;
         }

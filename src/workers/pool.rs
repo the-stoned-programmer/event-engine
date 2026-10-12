@@ -91,6 +91,11 @@ impl Worker {
             || task.payload.contains("FA8726")
             || task.payload.contains("140D04");
 
+        let is_hn_task = task.event_source == "hn_listener"
+            || task.event_source == "hn_web_trigger"
+            || task.payload.contains("Hacker News")
+            || task.payload.contains("news.ycombinator.com");
+
         let system_prompt = if is_sam_task {
             format!(
                 "You are an expert federal government contracting strategist and proposal director running on tier {} using model {}. Analyze this SAM.gov federal procurement opportunity.\n\n\
@@ -113,6 +118,18 @@ impl Worker {
                 ## Core Innovation\n\
                 ## Commercial Opportunity\n\
                 ## Key Claims Breakdown",
+                self.tier, tier_config.model
+            )
+        } else if is_hn_task {
+            format!(
+                "You are a principal technology analyst and startup investor running on tier {} using model {}. Analyze this trending Hacker News story.\n\n\
+                FORMAT YOUR RESPONSE EXACTLY AS FOLLOWS:\n\
+                Line 1: # HEADLINE: [A punchy, 8-12 word news headline capturing the core technical insight or industry controversy]\n\
+                Line 2: [A 1-2 sentence executive summary explaining what happened and why developers/founders care]\n\n\
+                Followed by exact markdown sections:\n\
+                ## The Core Development\n\
+                ## Industry Impact & Practical Takeaway\n\
+                ## Community & Market Sentiment",
                 self.tier, tier_config.model
             )
         } else {
@@ -249,6 +266,54 @@ impl Worker {
                         if let Some(ref bcast) = self.ws_broadcast {
                             let frame = serde_json::json!({
                                 "workflow_id": "uspto_patents",
+                                "action": "WORKER_COMPLETED",
+                                "id": output_id,
+                                "title": headline,
+                                "assigned_tier": self.tier.as_str()
+                            });
+                            let _ = bcast.send(frame.to_string());
+                        }
+                    }
+                }
+                // If this is a Hacker News workflow task, save to system_outputs & push via WebSocket
+                else if is_hn_task {
+                    let (hn_id, fallback_title, hn_url) = Self::extract_hn_meta(&task);
+                    let (headline, summary) =
+                        Self::parse_headline_and_summary(&completion_text, &fallback_title);
+
+                    let output_id = format!("out-hn-{}", hn_id);
+                    let hn_discussion_url =
+                        format!("https://news.ycombinator.com/item?id={}", hn_id);
+                    let artifacts = serde_json::json!({
+                        "hn_url": hn_discussion_url,
+                        "article_url": hn_url,
+                        "raw_title": fallback_title,
+                    });
+
+                    let record = SystemOutputRecord {
+                        id: output_id.clone(),
+                        workflow_id: "hacker_news".to_string(),
+                        event_type: "hn.story".to_string(),
+                        title: headline.clone(),
+                        summary: Some(summary),
+                        status: "completed".to_string(),
+                        assigned_tier: self.tier.as_str().to_string(),
+                        payload: serde_json::json!({"hn_id": hn_id, "payload": task.payload}),
+                        artifacts,
+                        rich_content_markdown: Some(completion_text.clone()),
+                        created_at: chrono::Utc::now().to_rfc3339(),
+                    };
+
+                    if let Err(e) = self.queue.upsert_system_output(&record) {
+                        error!("Failed to upsert system output {}: {}", output_id, e);
+                    } else {
+                        info!(
+                            "Saved Hacker News synthesis to system_outputs: {}",
+                            output_id
+                        );
+                        if let Some(ref bcast) = self.ws_broadcast {
+                            let frame = serde_json::json!({
+                                "workflow_id": "hacker_news",
                                 "action": "WORKER_COMPLETED",
                                 "id": output_id,
                                 "title": headline,
@@ -472,5 +537,37 @@ impl Worker {
         };
 
         (sol_num, title, event_type)
+    }
+
+    /// Extracts story ID, title, and article URL from a Hacker News task record.
+    fn extract_hn_meta(task: &TaskRecord) -> (String, String, String) {
+        let hn_id = if let Some(pos) = task.payload.find("HN#") {
+            let rem = &task.payload[pos + 3..];
+            let end = rem.find(|c: char| !c.is_ascii_digit()).unwrap_or(rem.len());
+            rem[..end].trim().to_string()
+        } else {
+            task.id.replace('-', "")[..8].to_string()
+        };
+
+        let title = if let Some(pos) = task.payload.find("Title: ") {
+            let rem = &task.payload[pos + 7..];
+            let end = rem
+                .find('\n')
+                .or_else(|| rem.find(". URL:"))
+                .unwrap_or(rem.len().min(120));
+            rem[..end].trim().to_string()
+        } else {
+            "Trending Hacker News Discussion".to_string()
+        };
+
+        let url = if let Some(pos) = task.payload.find("URL: ") {
+            let rem = &task.payload[pos + 5..];
+            let end = rem.find(|c: char| c.is_whitespace()).unwrap_or(rem.len());
+            rem[..end].trim().to_string()
+        } else {
+            format!("https://news.ycombinator.com/item?id={}", hn_id)
+        };
+
+        (hn_id, title, url)
     }
 }
